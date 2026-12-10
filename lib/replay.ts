@@ -21,7 +21,7 @@ export function trialReplay(repo = "example-org/example-repo"): Snapshot[] {
     approvals: { required: false, satisfied: true, ownerKnown: true },
     checks: withReason
       ? [{ id: "policy", name: "Release policy", required: true, state: "could_not_run", reason: "policy_not_published" }, { id: "verification", name: "Required checks", required: true, state: "not_run", reason: "no_verification_result" }]
-      : [{ id: "zof", name: "Release check", required: true, state: "could_not_run" }],
+      : [{ id: "checker", name: "Release check", required: true, state: "could_not_run" }],
   });
   return [
     ...[1, 2, 3, 4, 5, 6].map((n) => early(n, false)),
@@ -47,7 +47,7 @@ export function demoSet(repo = "acme/payments-api"): { snap: Snapshot; attempts:
     mk(105, "Change currency rounding rules", { tier: 1, checks: [{ id: "unit", name: "Unit tests", required: true, state: "could_not_run", reason: "capability_unavailable" }, ok("review", "Code review ran on this commit")] }),
     mk(106, "Migrate the session store", { tier: 1, checks: [{ id: "policy", name: "Release policy", required: true, state: "could_not_run", reason: "policy_not_published" }, { id: "verification", name: "Required checks", required: true, state: "not_run", reason: "no_verification_result" }] }),
     mk(107, "Rename the billing module", { tier: 2, approvals: { required: true, satisfied: false, ownerKnown: false } }),
-    mk(108, "Update the README", { tier: null, checks: [{ id: "zof", name: "Release check", required: true, state: "not_run", reason: "no_zof_check" }] }),
+    mk(108, "Update the README", { tier: null, checks: [{ id: "checker", name: "Release check", required: true, state: "not_run", reason: "no_check_run" }] }),
     mk(109, "Add a nightly reconciliation job", { tier: 1, checks: [{ id: "unit", name: "Unit tests", required: true, state: "could_not_run", reason: "capability_unavailable" }] }, 5),
     mk(110, "Fix a typo in an error message", { tier: 3 }),
   ];

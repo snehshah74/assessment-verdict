@@ -36,7 +36,7 @@ export default function PrTable({ rows, colors, labels }: { rows: Row[]; colors:
       <div className="toolbar">
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, number or reason" aria-label="Search pull requests" />
         <select value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Who fixes it">
-          <option value="all">Anyone fixes</option><option value="zof">Release checker fixes</option><option value="repo">Repo owner fixes</option><option value="org">Org admin fixes</option>
+          <option value="all">Anyone fixes</option><option value="checker">Release checker fixes</option><option value="repo">Repo owner fixes</option><option value="org">Org admin fixes</option>
         </select>
       </div>
       <div className="fchips" role="group" aria-label="Filter by verdict">
