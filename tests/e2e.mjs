@@ -91,8 +91,16 @@ try {
   await t("alice signs in and sees her installation", async () => { await signIn(alice, "alice"); const html = await (await req(alice, "/")).text(); assert.match(html, /Signed in as/); assert.match(html, /acme/); });
   await t("sync pulls her repo with an installation token minted from a signed app JWT", async () => {
     const r = await req(alice, "/api/sync", { method: "POST", body: new URLSearchParams({ repo: "" }), headers: { "content-type": "application/x-www-form-urlencoded" } });
-    assert.match(decodeURIComponent(r.headers.get("location")), /Synced 1 pull requests from 1 repositories/);
+    assert.match(decodeURIComponent(r.headers.get("location")), /Synced 1 pull requests from 1 of 1 repositories/);
     assert.ok(log.some((l) => l.includes("/access_tokens")));
+  });
+  await t("Sync all ignores a selected repository and reports each repository", async () => {
+    const r = await req(alice, "/api/sync?all=1", { method: "POST", body: new URLSearchParams({ repo: "acme/other-repo-name" }), headers: { "content-type": "application/x-www-form-urlencoded" } });
+    assert.match(decodeURIComponent(r.headers.get("location")), /Synced 1 pull requests from 1 of 1 repositories/);
+  });
+  await t("a bad repository name on one-repo sync is explained, not synced", async () => {
+    const r = await req(alice, "/api/sync", { method: "POST", body: new URLSearchParams({ repo: "not a repo" }), headers: { "content-type": "application/x-www-form-urlencoded" } });
+    assert.match(decodeURIComponent(r.headers.get("location")), /is not a repository/);
   });
   await t("the PR shows the real verdict: could not assess, with owners", async () => {
     const html = await (await req(alice, "/?repo=acme%2Fshop")).text();
