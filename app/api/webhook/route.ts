@@ -17,7 +17,7 @@ function signatureOk(body: string, header: string | null, secret: string | undef
 
 // One endpoint for both modes. A delivery signed with the GitHub App's secret belongs to that installation's
 // namespace; one signed with WEBHOOK_SECRET belongs to the single-owner namespace.
-export async function POST(req: Request) {
+async function handle(req: Request) {
   const body = await req.text();
   const sig = req.headers.get("x-hub-signature-256");
   const fromApp = signatureOk(body, sig, process.env.GH_APP_WEBHOOK_SECRET);
@@ -62,4 +62,13 @@ export async function POST(req: Request) {
     out.push({ pr, verdict: r.decision.verdict });
   }
   return done({ ns, results: out });
+}
+
+export async function POST(req: Request) {
+  try { return await handle(req); }
+  catch (e) {
+    // Not marked as seen, so GitHub's "Redeliver" button works. The message shows in Recent Deliveries.
+    console.error("webhook:", (e as Error).message);
+    return NextResponse.json({ error: (e as Error).message }, { status: 500 });
+  }
 }

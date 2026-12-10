@@ -79,7 +79,6 @@ function scoped(ns: string) {
     },
     repos(): string[] { return [...new Set(Object.keys(load().items).filter(mine).map(repoOf))]; },
     audit(repo?: string): AuditEntry[] { return load().audit.filter((a) => mine(a.repo) && (!repo || a.repo === ck(repo))).map((a) => ({ ...a, repo: repoOf(a.repo + "#0") })); },
-    clear(repo: string) { const db = load(); for (const k of Object.keys(db.items)) if (k.startsWith(ck(repo) + "#")) delete db.items[k]; save(db); },
   };
 }
 export const storeFor = scoped;

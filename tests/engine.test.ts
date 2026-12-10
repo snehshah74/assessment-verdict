@@ -172,3 +172,11 @@ test("replay of the trial: 12 of 12 PRs cannot be assessed and none authorized",
   assert.equal(all.length, 12);
   assert.ok(all.every((d) => d.verdict === "cannot_assess"));
 });
+
+test("every reason code the parser can produce is in the reasons table", async () => {
+  const { REASONS } = await import("../lib/reasons.ts");
+  const src = fs.readFileSync(new URL("../lib/github.ts", import.meta.url), "utf8");
+  const codes = new Set([...src.matchAll(/["']([a-z]+(?:_[a-z]+)+)["']/g)].map((m) => m[1]).filter((c) => /^(capability|verification|approval|approver|policy|context|missing|no_verification|blocking|unit_|unmapped|owner_|tier_|insufficient|unrecorded)/.test(c)));
+  for (const c of codes) assert.ok(REASONS[c], `unknown reason code in parser: ${c}`);
+  assert.ok(codes.size > 8);
+});
