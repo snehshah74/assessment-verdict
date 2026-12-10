@@ -1,0 +1,15 @@
+:root{--bg:#f6f5f2;--card:#fff;--ink:#1d2127;--mute:#5d6672;--line:#e2e0da;--blue:#2347c5;--ok:#1d6b3a;--okbg:#e6f3ea;--bad:#a12b2b;--badbg:#fbeaea;--warn:#8a5a00;--warnbg:#fbf1dc;--gap:#394150;--gapbg:#e9ecf1}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+a{color:var(--blue)}main{max-width:980px;margin:0 auto;padding:28px 20px 80px}
+header.top{display:flex;gap:18px;align-items:baseline;border-bottom:1px solid var(--line);padding:14px 20px;background:var(--card)}
+header.top b{font-size:15px}header.top a{color:var(--mute);text-decoration:none;font-size:14px}
+h1{font-size:24px;margin:8px 0 4px}h2{font-size:16px;margin:0 0 10px}.mute{color:var(--mute)}.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0}
+.pill{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12.5px;font-weight:600}
+.p-authorized{background:var(--okbg);color:var(--ok)}.p-denied{background:var(--badbg);color:var(--bad)}.p-cannot_assess{background:var(--gapbg);color:var(--gap)}.p-awaiting_approval{background:var(--warnbg);color:var(--warn)}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px}th{font-size:12px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}input,select,button{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:#fff}
+button{cursor:pointer;background:var(--ink);color:#fff;border-color:var(--ink)}button.alt{background:#fff;color:var(--ink)}
+.err{background:var(--badbg);color:var(--bad);padding:10px 14px;border-radius:8px}.ok{background:var(--okbg);color:var(--ok);padding:10px 14px;border-radius:8px}
+.big{font-size:20px;font-weight:700;margin:0}.kv{display:grid;grid-template-columns:150px 1fr;gap:6px 14px;font-size:14px}pre{background:#f1f0ec;padding:12px;border-radius:8px;overflow:auto;font-size:12.5px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;display:flex}.bar i{display:block;height:100%}
