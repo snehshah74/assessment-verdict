@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   // Install lifecycle: fill the dashboard as soon as the app is installed; forget everything when it is removed.
   if (fromApp && event === "installation" && p.action === "deleted") { purge(ns); return done({ purged: ns }); }
   if (fromApp && ((event === "installation" && p.action === "created") || (event === "installation_repositories" && p.action === "added"))) {
-    void tokenFor(ns).then((t) => t && syncInstallation(ns, t)).catch((e) => console.error("backfill:", (e as Error).message));
+    void tokenFor(ns).then((t) => (t ? syncInstallation(ns, t) : undefined)).catch((e) => console.error("backfill:", (e as Error).message));
     return done({ backfill: ns });
   }
 
