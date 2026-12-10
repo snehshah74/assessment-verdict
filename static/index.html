@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Assessment verdict: demo</title><link rel="stylesheet" href="styles.css"></head><body>
+<header class="top"><b>Assessment verdict</b><span class="mute">Browser demo of the PRD "a verdict that can say it could not check". Runs the same engine as the full service. No server, no GitHub connection.</span></header>
+<main>
+<h1>example-org/example-repo</h1>
+<p class="mute">12 sample pull requests, recorded from a real trial of a small repo, assessed by the new rules. PRs 1 to 7 had no recorded reason, so they show as “unrecorded” on purpose.</p>
+<div class="card"><h2>Setup status</h2><div id="summary"></div></div>
+<div class="card"><h2>Settings <button class="alt" id="reset" style="float:right">Reset demo</button></h2>
+<div class="row">
+<label>When Zof cannot assess <select id="mode"><option value="block">Block (default)</option><option value="warn">Warn only</option></select></label>
+<label>Service tier <select id="tier"><option value="">Not set</option><option value="0">Tier 0</option><option value="1">Tier 1</option><option value="2">Tier 2</option><option value="3">Tier 3</option></select></label>
+<label><input type="checkbox" id="enf"> Enforcement on (a GitHub rule requires the check)</label></div>
+<p class="mute">In the full service, switching to warn needs an admin token. Here it is open because it is only a demo. Changes are logged below.</p>
+<table><thead><tr><th>When</th><th>Setting</th><th>From</th><th>To</th></tr></thead><tbody id="audit"></tbody></table></div>
+<div class="card"><h2>Pull requests</h2><table><thead><tr><th>#</th><th>Title</th><th>Verdict</th><th>Risk</th><th>Merge effect</th></tr></thead><tbody id="list"></tbody></table></div>
+<div class="card" id="detail"></div>
+</main><script src="app.js"></script></body></html>
