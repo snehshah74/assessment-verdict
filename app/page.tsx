@@ -1,9 +1,11 @@
 import { store } from "@/lib/store.ts";
 import { DEFAULT_REPO } from "@/lib/env.ts";
 import { LABEL, WHO, COLOR, MERGE } from "@/lib/ui.ts";
+import { getStatus } from "@/lib/status.ts";
+import { PLACEHOLDER_REPO } from "@/lib/repo.ts";
 export const dynamic = "force-dynamic";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ repo?: string; error?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ repo?: string; error?: string; msg?: string }> }) {
   const sp = await searchParams;
   const repo = sp.repo || DEFAULT_REPO;
   const items = store.list(repo);
@@ -14,6 +16,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   const gaps = new Map<string, { code: string; owner: string; fix: string; plain: string; n: number }>();
   for (const i of items) for (const r of i.decision.reasons) if (r.kind === "not_assessed") { const g = gaps.get(r.code) ?? { ...r, n: 0 }; g.n++; gaps.set(r.code, g); }
   const cfg = store.getConfig(repo);
+  const status = await getStatus();
   const pct = (n: number) => (total ? (n / total) * 100 : 0);
 
   return (
@@ -22,13 +25,23 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
       <h1 className="mono" style={{ fontSize: 20 }}>{repo}</h1>
       <p className="sub">Every pull request gets a verdict. When it could not be assessed, you see who fixes it and what to do.</p>
       {sp.error && <div className="note err">{sp.error}</div>}
-      <div className="row">
-        <form action="/api/sync" method="post" className="row"><input name="repo" defaultValue={repo} size={32} aria-label="Repository" /><button>Sync from GitHub</button></form>
-        <form action="/api/replay" method="post"><button className="alt">Load sample (12 PRs)</button></form>
+      {sp.msg && <div className="note ok">{sp.msg}</div>}
+      <form method="post" className="row">
+        <input name="repo" defaultValue={repo === PLACEHOLDER_REPO ? "" : repo} placeholder="owner/name or a GitHub URL" size={36} aria-label="Repository" required />
+        <button formAction="/api/sync">Sync from GitHub</button>
+        <button formAction="/api/replay" className="alt" formNoValidate>Load sample (12 PRs)</button>
+      </form>
+      <div className="conn">
+        <span className={status.github.reachable ? "on" : "off"}>GitHub {status.github.reachable ? "reachable" : "unreachable"}</span>
+        <span className={status.token ? "on" : "off"}>Token {status.token ? (status.github.authed ? "valid" : "rejected") : "not set"}</span>
+        {status.github.remaining !== undefined && <span className={status.github.remaining > 20 ? "on" : "off"}>{status.github.remaining}/{status.github.limit} requests left</span>}
+        <span className={status.webhook ? "on" : "off"}>Webhook secret {status.webhook ? "set" : "not set"}</span>
+        <span className={status.admin ? "on" : "off"}>Admin token {status.admin ? "set" : "not set"}</span>
+        <span className={status.persistent ? "on" : "off"}>Storage {status.persistent ? "persistent" : "temporary"}</span>
       </div>
 
       {total === 0 ? (
-        <div className="panel empty"><h3>Nothing loaded yet</h3><p>Sync reads the repo's pull requests and their check from GitHub. Load sample shows 12 pull requests recorded from a real trial.</p></div>
+        <div className="panel empty"><h3>Nothing loaded yet</h3><p>Type a repository above and press <b>Sync from GitHub</b>. It reads the latest 20 pull requests and their Zof / Control check. Public repos work without a token; a token raises the limit from 60 to 5,000 requests an hour. Or press <b>Load sample</b> to see 12 pull requests from a real trial.</p></div>
       ) : (
         <>
           <div className="tiles">
