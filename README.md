@@ -46,6 +46,39 @@ Notes:
 - Retries run in the server process every minute (`RETRY_TIMER=off` disables). Run one instance only: the store is a single file.
 - To use an external scheduler instead, call `GET /api/cron/retry` with `Authorization: Bearer $CRON_SECRET`.
 
+## Multi-user mode (GitHub App)
+
+Without these settings the service is single-owner: one repo, one token, one data store. With a GitHub App,
+anyone can sign in, install the app on their own repositories, and see only their own pull requests.
+
+What people get: pull requests arrive by webhook as soon as Zof posts its check, each one with a verdict, the
+reason, who fixes it and the next step; a "Check again now" button; background re-checks for Zof-side failures;
+settings per repository with an audit log. The app is read-only: it never writes to a repository.
+
+Create the app once (GitHub > Settings > Developer settings > GitHub Apps > New GitHub App):
+
+| Field | Value |
+| --- | --- |
+| Homepage URL | your Render address |
+| Callback URL | `https://<your-address>/api/auth/callback` |
+| Setup URL | `https://<your-address>/api/auth/callback`, tick "Redirect on update" |
+| Request user authorization (OAuth) during installation | ticked |
+| Webhook | active, URL `https://<your-address>/api/webhook`, a secret you choose |
+| Repository permissions | Checks: read-only. Pull requests: read-only. Metadata: read-only |
+| Subscribe to events | Pull request, Check run |
+| Where can this app be installed | Any account |
+
+Then generate a private key and a client secret, and set these on the server: `GH_APP_ID`, `GH_APP_SLUG` (the name in the
+app's URL), `GH_APP_CLIENT_ID`, `GH_APP_CLIENT_SECRET`, `GH_APP_PRIVATE_KEY` (the .pem), `GH_APP_WEBHOOK_SECRET`, `SESSION_SECRET`.
+
+How data is kept apart: everything is stored under the GitHub installation it came from. A person sees only the installations
+GitHub says they can access. Uninstalling the app deletes that installation's data. Tokens are never stored: installation tokens
+are minted on demand from the app's key, and the sign-in token lives only in an encrypted, httpOnly cookie.
+
+Limits you should know: the free Render plan sleeps and erases its files on restart, so use a paid disk (or a database) before
+real users depend on it. Settings are open to anyone who can access the installation. `npm run e2e` runs the full flow against a
+fake GitHub.
+
 ## Endpoints
 - `GET /`, `/pr/:n?repo=`, `/settings`: pages
 - `POST /api/webhook`: GitHub events (503 without a secret, 401 on a bad signature, duplicates ignored)

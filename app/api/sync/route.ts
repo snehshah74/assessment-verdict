@@ -1,35 +1,32 @@
 import { NextResponse } from "next/server";
 import { go } from "@/lib/http.ts";
-import { fetchSnapshot, listPulls, newCtx, GhError } from "@/lib/github.ts";
-import { ingest } from "@/lib/pipeline.ts";
-import { store } from "@/lib/store.ts";
-import { GH_TOKEN } from "@/lib/env.ts";
+import { getViewer } from "@/lib/viewer.ts";
+import { tokenFor } from "@/lib/ghapp.ts";
+import { syncInstallation, syncRepo } from "@/lib/sync.ts";
 import { parseRepo } from "@/lib/repo.ts";
 export const dynamic = "force-dynamic";
 
 const back = (req: Request, repo: string, key: "error" | "msg", text: string) =>
-  go(req, `/?repo=${encodeURIComponent(repo)}&${key}=${encodeURIComponent(text)}`);
+  go(req, `/?${repo ? `repo=${encodeURIComponent(repo)}&` : ""}${key}=${encodeURIComponent(text)}`);
 
 export async function POST(req: Request) {
   const form = await req.formData();
-  const raw = String(form.get("repo") ?? "");
-  const repo = parseRepo(raw);
-  if (!repo) return back(req, raw.trim(), "error", raw.trim() ? `“${raw.trim()}” is not a repository. Use owner/name, for example acme/shop.` : "Type a repository first, as owner/name, for example acme/shop.");
-  const cfg = store.getConfig(repo);
-  const ctx = newCtx();
-  let ok = 0;
-  const failed: string[] = [];
+  const raw = String(form.get("repo") ?? "").trim();
+  const v = await getViewer();
+  if (!v.canSync) return back(req, "", "error", v.mode === "app" ? "Sign in with GitHub and install the app first." : "Cannot sync.");
+  const repo = raw ? parseRepo(raw) : null;
+  if (raw && !repo) return back(req, raw, "error", `“${raw}” is not a repository. Use owner/name, for example acme/shop.`);
   try {
-    for (const n of await listPulls(repo, GH_TOKEN)) {
-      try { ingest(await fetchSnapshot(repo, n, GH_TOKEN, cfg, ctx), "github"); ok++; }
-      catch (e) {
-        if (e instanceof GhError && (e.status === 401 || e.status === 403)) throw e; // stop: every call will fail the same way
-        failed.push(`#${n}`);
-      }
+    const token = await tokenFor(v.ns);
+    if (v.mode === "app" && !repo) {
+      const r = await syncInstallation(v.ns, token!);
+      return back(req, "", "msg", `Synced ${r.prs} pull requests from ${r.repos} repositories${r.failed.length ? `; ${r.failed.length} could not be read` : ""}.`);
     }
+    if (!repo) return back(req, "", "error", "Type a repository first, as owner/name, for example acme/shop.");
+    const r = await syncRepo(v.ns, repo, token);
+    if (r.ok === 0 && r.failed.length === 0) return back(req, repo, "error", "That repo has no pull requests yet.");
+    return back(req, repo, "msg", `Synced ${r.ok} pull request${r.ok === 1 ? "" : "s"}${r.failed.length ? `; ${r.failed.length} failed (#${r.failed.join(", #")})` : ""}.`);
   } catch (e) {
-    return back(req, repo, "error", (e as Error).message);
+    return back(req, repo ?? "", "error", (e as Error).message);
   }
-  if (ok === 0 && failed.length === 0) return back(req, repo, "error", "That repo has no pull requests yet.");
-  return back(req, repo, "msg", `Synced ${ok} pull request${ok === 1 ? "" : "s"}${failed.length ? `; ${failed.length} failed (${failed.join(", ")})` : ""}.`);
 }

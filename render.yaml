@@ -31,3 +31,19 @@ services:
         generateValue: true
       - key: GITHUB_TOKEN
         sync: false                        # you paste it in the dashboard
+      # Multi-user mode (GitHub App). Create the app first, see "Multi-user mode" in the README.
+      # Leave these unset to keep the single-owner mode above.
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: GH_APP_ID
+        sync: false
+      - key: GH_APP_SLUG
+        sync: false
+      - key: GH_APP_CLIENT_ID
+        sync: false
+      - key: GH_APP_CLIENT_SECRET
+        sync: false
+      - key: GH_APP_PRIVATE_KEY
+        sync: false
+      - key: GH_APP_WEBHOOK_SECRET
+        sync: false

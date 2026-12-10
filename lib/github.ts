@@ -2,7 +2,7 @@ import { REASONS } from "./reasons.ts";
 import type { Check } from "./engine.ts";
 import type { Snapshot } from "./engine.ts";
 
-const API = "https://api.github.com";
+const api = () => process.env.GITHUB_API || "https://api.github.com";
 export const ZOF_CHECK = "Zof / Control";
 
 export class GhError extends Error {
@@ -10,8 +10,8 @@ export class GhError extends Error {
   constructor(status: number, message: string) { super(message); this.status = status; }
 }
 
-async function gh<T>(path: string, token?: string): Promise<T> {
-  const res = await fetch(API + path, {
+export async function gh<T>(path: string, token?: string): Promise<T> {
+  const res = await fetch(api() + path, {
     headers: { accept: "application/vnd.github+json", "x-github-api-version": "2022-11-28", ...(token ? { authorization: `Bearer ${token}` } : {}) },
     cache: "no-store",
     signal: AbortSignal.timeout(15000),
@@ -157,9 +157,14 @@ export async function listPulls(repo: string, token?: string, limit = 20): Promi
 export interface GhStatus { reachable: boolean; authed: boolean; remaining?: number; limit?: number; login?: string; error?: string }
 export async function ghStatus(token?: string): Promise<GhStatus> {
   try {
-    const res = await fetch(`${API}/rate_limit`, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, cache: "no-store", signal: AbortSignal.timeout(4000) });
+    const res = await fetch(`${api()}/rate_limit`, { headers: { accept: "application/vnd.github+json", ...(token ? { authorization: `Bearer ${token}` } : {}) }, cache: "no-store", signal: AbortSignal.timeout(4000) });
     if (res.status === 401) return { reachable: true, authed: false, error: "token rejected" };
     const j = (await res.json()) as { rate?: { remaining: number; limit: number } };
     return { reachable: true, authed: !!token, remaining: j.rate?.remaining, limit: j.rate?.limit };
   } catch (e) { return { reachable: false, authed: false, error: (e as Error).message }; }
+}
+
+export async function pullsForSha(repo: string, sha: string, token?: string): Promise<number[]> {
+  const ps = await gh<{ number: number }[]>(`/repos/${repo}/commits/${sha}/pulls`, token);
+  return ps.map((p) => p.number);
 }
