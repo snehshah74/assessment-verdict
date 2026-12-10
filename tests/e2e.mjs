@@ -52,7 +52,7 @@ const dir = fs.mkdtempSync("/tmp/av-e2e-");
 // PG=1 runs the same flow against a real Postgres (embedded, throwaway) instead of the JSON file.
 let pg = null, dbUrl = "";
 if (process.env.PG === "1") {
-  const { default: EmbeddedPostgres } = await import("embedded-postgres");
+  const { default: EmbeddedPostgres } = await import("embedded-postgres"); // test-only: npm i --no-save embedded-postgres (not a dependency, so deploys stay light)
   pg = new EmbeddedPostgres({ databaseDir: dir + "/pg", user: "av", password: "av", port: 54329, persistent: false });
   await pg.initialise(); await pg.start(); await pg.createDatabase("av");
   dbUrl = "postgres://av:av@127.0.0.1:54329/av";
