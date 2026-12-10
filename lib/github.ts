@@ -53,7 +53,7 @@ function checkForCode(code: string): Check | null {
 export function parseZofCheck(run: CheckRun | undefined): ParsedZof {
   const out: ParsedZof = { checks: [], ownerKnown: true, approvalRequired: false, approvalSatisfied: true, rejected: false, enforcementOn: null, codes: [] };
   if (!run) {
-    out.checks.push({ id: "zof", name: ZOF_CHECK, required: true, state: "not_run", reason: "missing_blocking_evidence", detail: "No Zof / Control check on this commit." });
+    out.checks.push({ id: "zof", name: ZOF_CHECK, required: true, state: "not_run", reason: "no_zof_check", detail: "No Zof / Control check on this commit." });
     return out;
   }
   const title = run.output?.title ?? "";

@@ -76,10 +76,11 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
       {!sample && (
         <form method="post" className="row">
           {v.mode === "single" && <input name="repo" defaultValue={repo === PLACEHOLDER_REPO ? "" : repo} placeholder="owner/name or a GitHub URL" size={36} aria-label="Repository" />}
-          {v.mode === "app" && repo && <input type="hidden" name="repo" value={repo} />}
-          <button formAction="/api/sync">{v.mode === "app" ? (repo ? "Sync this repository" : "Sync my repositories") : "Sync from GitHub"}</button>
-          {v.mode === "app" && repo && <button className="alt" formAction="/api/sync" formNoValidate name="repo" value="">Sync all repositories</button>}
+          {v.mode === "app" && <input name="repo" defaultValue={repo === PLACEHOLDER_REPO ? "" : repo} placeholder="owner/name, to sync one repository" size={32} aria-label="Repository" />}
+          <button formAction="/api/sync">{v.mode === "app" ? "Sync this repository" : "Sync from GitHub"}</button>
+          {v.mode === "app" && <button className="alt" formAction="/api/sync?all=1" formNoValidate>Sync all repositories</button>}
           <button formAction="/api/replay" className="alt" formNoValidate>Load sample (12 PRs)</button>
+          <button formAction="/api/replay" name="set" value="demo" className="alt" formNoValidate>Load demo set (10 PRs)</button>
         </form>
       )}
       <div className="conn">
@@ -150,7 +151,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
                   <td><span className={`chip v-${i.decision.verdict}`}>{LABEL[i.decision.verdict]}</span></td>
                   <td>{i.decision.risk}</td>
                   <td className="mute">{MERGE(i.decision.mergeEffect)}</td>
-                  <td className="mute">{i.retry.status === "retrying" ? `rechecking (attempt ${i.retry.attempt})` : (() => { const r = i.decision.reasons[0]; return r ? `${WHO[r.owner]}: ${r.fix.split(". ")[0]}` : "Nothing"; })()}</td>
+                  <td className="mute">{i.retry.status === "retrying" ? `rechecking (attempt ${i.retry.attempt})` : i.retry.status === "gave_up" ? `Gave up after ${i.retry.attempts} tries. Needs a person.` : (() => { const r = i.decision.reasons[0]; return r ? `${WHO[r.owner]}: ${r.fix.split(". ")[0]}` : "Nothing"; })()}</td>
                 </tr>
               ))}</tbody>
             </table>

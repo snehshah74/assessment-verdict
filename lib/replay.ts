@@ -29,3 +29,26 @@ export function trialReplay(repo = "example-org/example-repo"): Snapshot[] {
     testPr(8, "T4 safe change"), testPr(9, "T5 breaks a unit test"), testPr(10, "Test PR #10"), testPr(11, "Test PR #11"), testPr(12, "Test PR #12"),
   ];
 }
+
+// A made-up set that shows every verdict and every kind of owner, for demos and videos.
+// Clearly sample data: the repo is fictional and the app labels it as sample.
+export function demoSet(repo = "acme/payments-api"): { snap: Snapshot; attempts: number }[] {
+  const ok = (id: string, name: string): Snapshot["checks"][number] => ({ id, name, required: true, state: "passed" });
+  const mk = (pr: number, title: string, o: Partial<Snapshot> = {}, attempts = 0) => ({
+    attempts,
+    snap: { repo, pr, title, headSha: `demo-${pr}`, tier: 2, enforcementOn: true, approvals: { required: false, satisfied: true, ownerKnown: true },
+      checks: [ok("unit", "Unit tests"), ok("review", "Code review ran on this commit")], ...o } as Snapshot,
+  });
+  return [
+    mk(101, "Add idempotency keys to the refund endpoint", { tier: 1, approvals: { required: true, satisfied: true, ownerKnown: true }, checks: [ok("unit", "Unit tests"), ok("integration", "Integration tests"), ok("review", "Code review ran on this commit")] }),
+    mk(102, "Bump lodash to 4.17.21", { tier: 3 }),
+    mk(103, "Remove legacy webhook retries", { tier: 1, checks: [ok("unit", "Unit tests"), { id: "integration", name: "Integration tests", required: true, state: "failed", reason: "blocking_check_failed" }] }),
+    mk(104, "Raise the refund limit to 10,000", { tier: 0, approvals: { required: true, satisfied: false, ownerKnown: true } }),
+    mk(105, "Change currency rounding rules", { tier: 1, checks: [{ id: "unit", name: "Unit tests", required: true, state: "could_not_run", reason: "capability_unavailable" }, ok("review", "Code review ran on this commit")] }),
+    mk(106, "Migrate the session store", { tier: 1, checks: [{ id: "policy", name: "Release policy", required: true, state: "could_not_run", reason: "policy_not_published" }, { id: "verification", name: "Required checks", required: true, state: "not_run", reason: "no_verification_result" }] }),
+    mk(107, "Rename the billing module", { tier: 2, approvals: { required: true, satisfied: false, ownerKnown: false } }),
+    mk(108, "Update the README", { tier: null, checks: [{ id: "zof", name: "Zof / Control", required: true, state: "not_run", reason: "no_zof_check" }] }),
+    mk(109, "Add a nightly reconciliation job", { tier: 1, checks: [{ id: "unit", name: "Unit tests", required: true, state: "could_not_run", reason: "capability_unavailable" }] }, 5),
+    mk(110, "Fix a typo in an error message", { tier: 3 }),
+  ];
+}

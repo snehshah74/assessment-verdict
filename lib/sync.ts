@@ -23,18 +23,42 @@ export async function syncRepo(ns: string, repo: string, token: string | undefin
 }
 
 export async function installationRepos(token: string): Promise<string[]> {
-  const j = await gh<{ repositories: { full_name: string }[] }>("/installation/repositories?per_page=100", token);
-  return j.repositories.map((r) => r.full_name);
+  const out: { full_name: string; pushed_at?: string | null }[] = [];
+  for (let page = 1; page <= 5; page++) { // up to 500 repositories
+    const j = await gh<{ repositories: { full_name: string; pushed_at?: string | null }[] }>(`/installation/repositories?per_page=100&page=${page}`, token);
+    out.push(...j.repositories);
+    if (j.repositories.length < 100) break;
+  }
+  // Most recently active first, so the repos people care about are synced first.
+  return out.sort((a, b) => (b.pushed_at ?? "").localeCompare(a.pushed_at ?? "")).map((r) => r.full_name);
 }
 
-// Everything an installation can see. Capped so one install cannot starve the server.
-export async function syncInstallation(ns: string, token: string, perRepo = 10, maxRepos = 25) {
-  let prs = 0, repos = 0;
-  const failed: string[] = [];
-  for (const repo of (await installationRepos(token)).slice(0, maxRepos)) {
-    try { prs += (await syncRepo(ns, repo, token, perRepo)).ok; repos++; } catch { failed.push(repo); }
+export interface RepoResult { repo: string; ok: number; failed: number[]; error?: string }
+// Everything an installation can see, three repositories at a time. Reports each repository separately,
+// so nothing is skipped silently.
+export async function syncInstallation(ns: string, token: string, perRepo = 10, maxRepos = 100): Promise<{ results: RepoResult[]; total: number }> {
+  const all = await installationRepos(token);
+  const repos = all.slice(0, maxRepos);
+  const results: RepoResult[] = [];
+  for (let i = 0; i < repos.length; i += 3) {
+    await Promise.all(repos.slice(i, i + 3).map(async (repo) => {
+      try { const r = await syncRepo(ns, repo, token, perRepo); results.push({ repo, ok: r.ok, failed: r.failed }); }
+      catch (e) { results.push({ repo, ok: 0, failed: [], error: (e as Error).message }); }
+    }));
   }
-  return { repos, prs, failed };
+  return { results, total: all.length };
+}
+
+// One sentence a person can act on.
+export function describeSync(r: { results: RepoResult[]; total: number }): string {
+  const withPrs = r.results.filter((x) => x.ok > 0);
+  const empty = r.results.filter((x) => x.ok === 0 && !x.error && x.failed.length === 0);
+  const bad = r.results.filter((x) => x.error || x.failed.length);
+  const list = (xs: string[]) => (xs.length > 4 ? `${xs.slice(0, 4).join(", ")} and ${xs.length - 4} more` : xs.join(", "));
+  const parts = [`Synced ${withPrs.reduce((n, x) => n + x.ok, 0)} pull requests from ${withPrs.length} of ${r.total} repositories.`];
+  if (empty.length) parts.push(`No pull requests yet: ${list(empty.map((x) => x.repo))}.`);
+  if (bad.length) parts.push(`Problems: ${list(bad.map((x) => `${x.repo} (${x.error ?? `PR #${x.failed.join(", #")} could not be read`})`))}.`);
+  return parts.join(" ");
 }
 
 // Webhooks are not retried by GitHub, and a sleeping free host misses them. So when someone opens the
