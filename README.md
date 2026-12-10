@@ -34,17 +34,28 @@ Authorized is only reachable when every required check passed, approvals are sat
 Cloudflare Pages: connect the repo, build command `npm run build:static`, output directory `dist`.
 Or drag the built `dist` folder into Pages, or run `npx wrangler pages deploy dist`.
 
-**2. Full service (Next.js, needs a server such as Vercel or a container).**
+**2. Full service (Next.js, runs on Railway or any server that stays up).**
 
     npm install
     cp .env.example .env.local     # set ADMIN_TOKEN at least
     npm run dev
 
-Set the variables in `.env.example`. Add a GitHub webhook to `https://<host>/api/webhook` (JSON, secret = `WEBHOOK_SECRET`, events: Pull requests and Check runs). `vercel.json` schedules the retry route every minute, which needs a plan that allows it; elsewhere call `/api/cron/retry` with `Authorization: Bearer $CRON_SECRET`.
+### Deploy on Railway
+1. New project, Deploy from GitHub repo, pick this repo. `railway.json` sets the build, start and health check.
+2. Add a Volume to the service and mount it at `/data`. Set `DATA_DIR=/data` so settings, decisions and the audit log survive restarts.
+3. Set variables from `.env.example`: `ADMIN_TOKEN`, `WEBHOOK_SECRET`, `API_TOKEN`, `GITHUB_TOKEN` (fine-grained, read-only: Pull requests, Checks, Metadata, only the repos you want), `REPO`.
+4. Generate a public domain under Settings, Networking.
+5. In the GitHub repo you want to watch: Settings, Webhooks, add `https://<your-domain>/api/webhook`, content type JSON, secret = `WEBHOOK_SECRET`, events: Pull requests and Check runs.
+6. Open the site, press "Sync from GitHub".
+
+Retries run in the server process every minute (set `RETRY_TIMER=off` to disable). Run a single instance: the store is one file, so do not scale to several replicas without moving to a database.
+
+On Vercel the in-process timer is skipped; `vercel.json` schedules `/api/cron/retry` instead, and Vercel's disk is temporary, so add a database first.
 
 ## Endpoints
 - `GET /`, `/pr/:n?repo=`, `/settings`: pages
 - `POST /api/webhook`: GitHub events (503 without a secret, 401 on a bad signature, duplicates ignored)
 - `POST /api/assess` (Bearer `API_TOKEN`): send a snapshot, get verdict, reasons, hash
 - `GET /api/evidence/:n?repo=`: evidence record and hash
-- `GET /api/cron/retry` (Bearer `CRON_SECRET`): re-assess due retries, 25 per run
+- `GET /api/health`: liveness
+- `GET /api/cron/retry` (Bearer `CRON_SECRET`): re-assess due retries, 25 per run (for external schedulers)

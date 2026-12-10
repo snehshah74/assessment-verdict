@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "test": "node --test --experimental-strip-types tests/*.test.ts",
-    "build:static": "esbuild static/demo.ts --bundle --minify --format=iife --platform=browser --alias:node:crypto=./static/shim-crypto.js --outfile=dist/app.js && cp static/index.html static/styles.css static/_headers dist/"
+    "build:static": "esbuild site/demo.ts --bundle --minify --format=iife --platform=browser --alias:node:crypto=./site/shim-crypto.js --outfile=dist/app.js && cp site/index.html site/styles.css site/_headers dist/"
   },
   "dependencies": {
     "next": "^16.5.1",
