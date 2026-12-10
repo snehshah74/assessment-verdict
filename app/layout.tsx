@@ -4,8 +4,17 @@ export const metadata = { title: "Assessment verdict", description: "Release ver
 export default function Root({ children }: { children: ReactNode }) {
   return (
     <html lang="en"><body>
-      <header className="top"><b>Assessment verdict</b><a href="/">Pull requests</a><a href="/settings">Settings and audit log</a></header>
-      <main>{children}</main>
+      <div className="shell">
+        <aside className="side">
+          <div className="brand"><span className="logo"><i /></span>Assessment verdict</div>
+          <nav className="nav">
+            <small>Workspace</small>
+            <a href="/">Pull requests</a>
+            <a href="/settings">Settings and audit log</a>
+          </nav>
+        </aside>
+        <main>{children}</main>
+      </div>
     </body></html>
   );
 }

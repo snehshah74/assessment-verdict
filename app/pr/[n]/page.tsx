@@ -1,8 +1,7 @@
 import { store } from "@/lib/store.ts";
 import { notFound } from "next/navigation";
+import { LABEL, WHO, COLOR, MERGE } from "@/lib/ui.ts";
 export const dynamic = "force-dynamic";
-const LABEL: Record<string, string> = { authorized: "Authorized", denied: "Denied", cannot_assess: "Could not assess", awaiting_approval: "Awaiting approval" };
-const WHO: Record<string, string> = { zof: "Zof", repo: "Your repo", org: "Org admin" };
 
 export default async function PR({ params, searchParams }: { params: Promise<{ n: string }>; searchParams: Promise<{ repo?: string }> }) {
   const { n } = await params;
@@ -12,39 +11,55 @@ export default async function PR({ params, searchParams }: { params: Promise<{ n
   const d = s.decision;
   return (
     <>
-      <p className="mono mute">{repo} · PR #{s.snapshot.pr} · {s.snapshot.headSha.slice(0, 7)}</p>
+      <div className="crumb"><a href={`/?repo=${encodeURIComponent(repo)}`}>Pull requests</a> / <b className="mono">{repo}</b> / #{s.snapshot.pr}</div>
       <h1>{s.snapshot.title}</h1>
-      <div className="card">
-        <p className="big"><span className={`pill p-${d.verdict}`}>{LABEL[d.verdict]}</span> &nbsp;{d.title}</p>
+      <div className="mono faint">{s.snapshot.headSha.slice(0, 7)}</div>
+
+      <div className="hero" style={{ ["--c" as string]: COLOR[d.verdict] }}>
+        <span className={`chip v-${d.verdict}`}>{LABEL[d.verdict]}</span>
+        <div className="t">{d.title}</div>
         <p>{d.summary}</p>
-        <div className="kv">
-          <b>Assessment</b><span>{d.assessment.replace("_", " ")}</span>
-          <b>Risk</b><span>{d.risk}{d.risk === "Not rated" ? " (service tier is not set)" : ""}</span>
-          <b>GitHub check</b><span>conclusion “{d.conclusion}” · {d.mergeEffect === "blocks" ? "stops the merge" : d.mergeEffect === "warns" ? "warns, merge allowed" : "does not stop the merge"}</span>
-          <b>Enforcement</b><span>{s.snapshot.enforcementOn ? "On" : "Off: GitHub will not block this merge regardless"}</span>
-          <b>Retry</b><span>{s.retry.status === "retrying" ? `Zof-side failure; attempt ${s.retry.attempt}, next ${new Date(s.retry.nextAt).toISOString()}` : s.retry.status === "gave_up" ? `Gave up after ${s.retry.attempts} attempts` : "Not needed"}</span>
+        <div className="facts">
+          <div><b>Assessment</b>{d.assessment.replace("_", " ")}</div>
+          <div><b>Risk</b>{d.risk}{d.risk === "Not rated" ? " (tier not set)" : ""}</div>
+          <div><b>GitHub check</b>{d.conclusion} · {MERGE(d.mergeEffect).toLowerCase()}</div>
+          <div><b>Enforcement</b>{s.snapshot.enforcementOn ? "On" : "Off: GitHub will not block this merge"}</div>
         </div>
       </div>
-      <div className="card">
+
+      {s.retry.status !== "none" && (
+        <div className="note" style={{ background: "var(--panel2)" }}>
+          {s.retry.status === "retrying" ? <>Zof-side failure. Retry {s.retry.attempt} of 5 at <span className="mono">{new Date(s.retry.nextAt).toISOString()}</span>. Nothing for you to do.</> : <>Gave up after {s.retry.attempts} attempts. This needs a person.</>}
+        </div>
+      )}
+
+      <div className="panel">
         <h2>Why, and who fixes it</h2>
-        {d.reasons.length === 0 ? <p className="mute">No reasons: every required check passed.</p> : (
-          <table><thead><tr><th>Reason</th><th>Who</th><th>Next step</th></tr></thead>
-            <tbody>{d.reasons.map((r) => <tr key={r.code}><td>{r.plain}<div className="mono mute">{r.code}</div></td><td>{WHO[r.owner]}</td><td>{r.fix}</td></tr>)}</tbody></table>
-        )}
+        {d.reasons.length === 0 ? <p className="mute">No reasons: every required check passed.</p> : d.reasons.map((r) => (
+          <div className="reason" key={r.code}>
+            <div className="top"><h3>{r.plain}</h3><span className={`own ${r.owner}`}>{WHO[r.owner]}</span></div>
+            <div className="mono faint">{r.code}</div>
+            <div className="step">{r.fix}</div>
+          </div>
+        ))}
       </div>
-      <div className="card">
+
+      <div className="panel">
         <h2>Checks</h2>
         <table><thead><tr><th>Check</th><th>Required</th><th>State</th><th>Reason</th></tr></thead>
-          <tbody>{s.snapshot.checks.map((c) => <tr key={c.id}><td>{c.name}</td><td>{c.required ? "yes" : "no"}</td><td>{c.state.replace("_", " ")}</td><td className="mono">{c.reason ?? "–"}</td></tr>)}</tbody></table>
+          <tbody>{s.snapshot.checks.map((c) => <tr key={c.id}><td>{c.name}</td><td>{c.required ? "yes" : "no"}</td><td><span className={`state s-${c.state}`}>{c.state.replace(/_/g, " ")}</span></td><td className="mono faint">{c.reason ?? "–"}</td></tr>)}</tbody></table>
       </div>
-      <div className="card">
+
+      <div className="panel">
         <h2>Evidence record</h2>
-        <p className="mute">Hash <span className="mono">{s.hash.slice(0, 16)}…</span> covers the decision, reasons and the policy in force (schema v{s.evidence.schemaVersion}). Export time is not hashed, so exporting again gives the same hash.</p>
+        <div className="row"><span className="hash mono">sha256 {s.hash.slice(0, 16)}…</span><span className="mute">schema v{s.evidence.schemaVersion} · covers decision, reasons and policy in force · export time not hashed</span></div>
         <p><a href={`/api/evidence/${s.snapshot.pr}?repo=${encodeURIComponent(repo)}`}>Download JSON</a></p>
-        <pre>{JSON.stringify(s.evidence, null, 2)}</pre>
+        <pre className="code">{JSON.stringify(s.evidence, null, 2)}</pre>
+      </div>
+
+      <div className="panel">
         <h2>History</h2>
-        <table><thead><tr><th>When</th><th>Verdict</th><th>Hash</th></tr></thead>
-          <tbody>{[...s.history].reverse().map((h, i) => <tr key={i}><td className="mono">{h.at}</td><td>{LABEL[h.verdict]}</td><td className="mono">{h.hash.slice(0, 12)}</td></tr>)}</tbody></table>
+        <ul className="tl">{[...s.history].reverse().map((h, i) => <li key={i}><span className={`chip v-${h.verdict}`}>{LABEL[h.verdict]}</span> <span className="mono faint">{h.at} · {h.hash.slice(0, 10)}</span></li>)}</ul>
       </div>
     </>
   );
