@@ -7,6 +7,7 @@ import { getViewer } from "@/lib/viewer.ts";
 import { refreshIfStale } from "@/lib/sync.ts";
 import { tokenFor } from "@/lib/ghapp.ts";
 import PrTable from "./PrTable.tsx";
+import RepoSwitch from "./RepoSwitch.tsx";
 export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ repo?: string; error?: string; msg?: string; sample?: string }> }) {
@@ -21,7 +22,6 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   const total = items.length;
   const count = (x: string) => items.filter((i) => i.decision.verdict === x).length;
   const na = count("cannot_assess");
-  const blocks = items.filter((i) => i.decision.mergeEffect === "blocks").length;
   const gaps = new Map<string, { code: string; owner: string; fix: string; plain: string; n: number }>();
   for (const i of items) for (const r of i.decision.reasons) if (r.kind === "not_assessed") { const g = gaps.get(r.code) ?? { ...r, n: 0 }; g.n++; gaps.set(r.code, g); }
   const cfg = await store.getConfig(repo || PLACEHOLDER_REPO);
@@ -66,88 +66,83 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
     );
   }
 
+  const order = (["authorized", "denied", "awaiting_approval", "cannot_assess"] as const);
+  let acc = 0;
+  const donut = total ? `conic-gradient(${order.map((x) => { const from = acc; acc += pct(count(x)); return `${COLOR[x]} ${from}% ${acc}%`; }).join(", ")})` : "var(--line)";
+  const ranked = [...gaps.values()].sort((a, b) => b.n - a.n);
+  const top = ranked[0];
+  const rest = ranked.slice(1);
+  const problems: string[] = [];
+  if (!status.github.reachable) problems.push("GitHub is unreachable right now");
+  if (v.mode === "app" && !status.webhook) problems.push("Live updates are off");
+  if (!status.persistent) problems.push("Data is temporary: it is erased when the server restarts");
+
   return (
     <>
-      <div className="crumb">{sample ? "Sample data" : v.inst ? v.inst.login : "Repository"}</div>
-      <h1 className="mono" style={{ fontSize: 20 }}>{repo || "No repository yet"}</h1>
-      <p className="sub">Every pull request gets a verdict. When it could not be assessed, you see who fixes it and what to do.</p>
-      {sample && <div className="note">You are looking at sample data from a real trial, kept apart from your repositories. <a href="/">Exit sample</a></div>}
+      <div className="head">
+        <RepoSwitch repos={repos.length ? repos : repo ? [repo] : []} current={repo} sq={sq} />
+        {!sample && (
+          <form method="post" className="actions">
+            <button formAction={v.mode === "app" ? "/api/sync?all=1" : "/api/sync"} formNoValidate>{v.mode === "app" ? "Sync all repositories" : "Sync from GitHub"}</button>
+            <details className="more">
+              <summary>More</summary>
+              <div className="menu">
+                <input name="repo" defaultValue={repo === PLACEHOLDER_REPO ? "" : repo} placeholder="owner/name or a GitHub URL" aria-label="Repository" />
+                <button className="alt" formAction="/api/sync">Sync only this one</button>
+                <button className="alt" formAction="/api/replay" formNoValidate>Load sample (12 PRs)</button>
+                <button className="alt" formAction="/api/replay" name="set" value="demo" formNoValidate>Load demo set (10 PRs)</button>
+              </div>
+            </details>
+          </form>
+        )}
+      </div>
+      {sample && <div className="note">Sample data from a real trial, kept apart from your repositories. <a href="/">Exit sample</a></div>}
       {sp.error && <div className="note err">{sp.error}</div>}
       {sp.msg && <div className="note ok">{sp.msg}</div>}
-      {repos.length > 1 && <div className="repos">{repos.map((r) => <a key={r} href={`/?repo=${encodeURIComponent(r)}${sq}`} className={r === repo ? "on" : ""}>{r}</a>)}</div>}
-      {!sample && (
-        <form method="post" className="row">
-          {v.mode === "single" && <input name="repo" defaultValue={repo === PLACEHOLDER_REPO ? "" : repo} placeholder="owner/name or a GitHub URL" size={36} aria-label="Repository" />}
-          {v.mode === "app" && <input name="repo" defaultValue={repo === PLACEHOLDER_REPO ? "" : repo} placeholder="owner/name, to sync one repository" size={32} aria-label="Repository" />}
-          <button formAction="/api/sync">{v.mode === "app" ? "Sync this repository" : "Sync from GitHub"}</button>
-          {v.mode === "app" && <button className="alt" formAction="/api/sync?all=1" formNoValidate>Sync all repositories</button>}
-          <button formAction="/api/replay" className="alt" formNoValidate>Load sample (12 PRs)</button>
-          <button formAction="/api/replay" name="set" value="demo" className="alt" formNoValidate>Load demo set (10 PRs)</button>
-        </form>
-      )}
-      <div className="conn">
-        <span className={status.github.reachable ? "on" : "off"}>GitHub {status.github.reachable ? "reachable" : "unreachable"}</span>
-        {v.mode === "app" ? (
-          <>
-            <span className={v.signedIn ? "on" : "off"}>{v.signedIn ? `Signed in as ${v.login}` : "Not signed in"}</span>
-            <span className={status.webhook ? "on" : "off"}>Live updates {status.webhook ? "on (webhooks)" : "off"}</span>
-          </>
-        ) : (
-          <>
-            <span className={status.token ? "on" : "off"}>Token {status.token ? (status.github.authed ? "valid" : "rejected") : "not set"}</span>
-            {status.github.remaining !== undefined && <span className={status.github.remaining > 20 ? "on" : "off"}>{status.github.remaining}/{status.github.limit} requests left</span>}
-            <span className={status.webhook ? "on" : "off"}>Webhook secret {status.webhook ? "set" : "not set"}</span>
-            <span className={status.admin ? "on" : "off"}>Admin token {status.admin ? "set" : "not set"}</span>
-          </>
-        )}
-        <span className={status.persistent ? "on" : "off"}>Storage {status.persistent ? "persistent" : "temporary"}</span>
-      </div>
+      {problems.length > 0 && <div className="note warn">{problems.join(". ")}.</div>}
 
       {total === 0 ? (
-        <div className="panel empty"><h3>Nothing loaded yet</h3><p>{v.mode === "app" ? <>Press <b>Sync my repositories</b> to read the latest pull requests of every repository the app is installed on. After that, new pull requests and check results arrive by themselves.</> : <>Type a repository above and press <b>Sync from GitHub</b>. It reads the latest 20 pull requests and their release check.</>} Or press <b>Load sample</b> to see 12 pull requests from a real trial.</p></div>
+        <div className="panel empty"><h3>Nothing loaded yet</h3>{v.inst && <p className="faint">Account: {v.inst.login}</p>}<p>{v.mode === "app" ? <>Press <b>Sync all repositories</b> to read your latest pull requests. After that, new ones arrive by themselves.</> : <>Type a repository under <b>More</b> and sync it.</>} Or open <b>More</b> to load sample data.</p></div>
       ) : (
         <>
-          <div className="tiles">
-            <div className="tile"><div className="n">{na}<small> / {total}</small></div><div className="l">could not be assessed</div></div>
-            <div className="tile"><div className="n">{count("authorized")}<small> / {total}</small></div><div className="l">authorized</div></div>
-            <div className="tile"><div className="n">{blocks}<small> / {total}</small></div><div className="l">would block the merge</div></div>
-            <div className="tile"><div className="n" style={{ fontSize: 20, paddingTop: 5 }}>{cfg.whenNotAssessed === "block" ? "Block" : "Warn"}</div><div className="l">when it cannot assess</div></div>
-          </div>
-
-          <div className="panel">
-            <h2>Verdicts</h2>
-            <div className="stack">
-              {(["authorized", "denied", "awaiting_approval", "cannot_assess"] as const).map((v) => <i key={v} style={{ width: `${pct(count(v))}%`, background: COLOR[v] }} />)}
+          <section className="hero3">
+            <div className="donut" style={{ background: donut }} role="img" aria-label={`${na} of ${total} could not be assessed`}>
+              <div><b>{na || count("authorized")}</b><span>of {total}</span></div>
             </div>
-            <div className="legend">
-              {(["authorized", "denied", "awaiting_approval", "cannot_assess"] as const).map((v) => <span key={v} style={{ ["--c" as string]: COLOR[v] }}>{LABEL[v]} {count(v)}</span>)}
-            </div>
-          </div>
-
-          {gaps.size > 0 && (
-            <div className="panel">
-              <h2>What is missing, and who fixes it</h2>
-              <div className="gaps">
-                {[...gaps.values()].sort((a, b) => b.n - a.n).map((g) => (
-                  <div className="gap-row" key={g.code}>
-                    <div>
-                      <div className="row" style={{ gap: 8 }}><span className={`own ${g.owner}`}>{WHO[g.owner]}</span><span className="mono faint">{g.code}</span></div>
-                      <h3 style={{ marginTop: 6 }}>{g.plain}</h3>
-                      <div className="next">{g.fix}</div>
-                    </div>
-                    <div><b>{g.n}</b> <span className="mute">of {total} PRs</span><div className="bar"><i style={{ width: `${pct(g.n)}%` }} /></div></div>
-                  </div>
-                ))}
+            <div className="hero3-text">
+              <div className="eyebrow">{cfg.whenNotAssessed === "block" ? "Blocks the merge when it cannot assess" : "Warns when it cannot assess"}</div>
+              <h1>{na ? `${na} of ${total} pull requests could not be assessed` : `${count("authorized")} of ${total} pull requests authorized`}</h1>
+              <p>{na ? "That is not a finding that they are risky. Something needed to assess them is missing." : "Everything that could be assessed has a verdict."}</p>
+              <div className="legend">
+                {(["authorized", "denied", "awaiting_approval", "cannot_assess"] as const).filter((x) => count(x) > 0).map((x) => <span key={x} style={{ ["--c" as string]: COLOR[x] }}>{LABEL[x]} {count(x)}</span>)}
               </div>
+            </div>
+          </section>
+
+          {top && (
+            <section className="fixfirst">
+              <div className="ff-tag">Fix this first</div>
+              <div className="ff-body">
+                <div className="row" style={{ gap: 8 }}><span className={`own ${top.owner}`}>{WHO[top.owner]}</span><span className="mono faint">{top.code}</span><span className="mute">· affects {top.n} of {total}</span></div>
+                <h3>{top.plain}</h3>
+                <p>{top.fix}</p>
+              </div>
+            </section>
+          )}
+          {rest.length > 0 && (
+            <div className="alsolist">
+              <h2>Also missing</h2>
+              {rest.map((g) => (
+                <div className="also" key={g.code}><span className={`own ${g.owner}`}>{WHO[g.owner]}</span><span><b>{g.plain}</b> <span className="mute">{g.fix}</span></span><span className="mute">{g.n} of {total}</span></div>
+              ))}
             </div>
           )}
 
-          <div className="panel">
-            <h2>Pull requests</h2>
+          <div className="listwrap">
             <PrTable colors={COLOR} labels={LABEL} rows={items.map((i) => ({
               pr: i.snapshot.pr, title: i.snapshot.title, verdict: i.decision.verdict, verdictLabel: LABEL[i.decision.verdict], risk: String(i.decision.risk), merge: MERGE(i.decision.mergeEffect),
               href: `/pr/${i.snapshot.pr}?repo=${encodeURIComponent(repo)}${sq}`,
-              next: i.retry.status === "retrying" ? `rechecking (attempt ${i.retry.attempt})` : i.retry.status === "gave_up" ? `Gave up after ${i.retry.attempts} tries. Needs a person.` : (() => { const r = i.decision.reasons[0]; return r ? `${WHO[r.owner]}: ${r.fix.split(". ")[0]}` : "Nothing"; })(),
+              next: i.retry.status === "retrying" ? `Rechecking (attempt ${i.retry.attempt})` : i.retry.status === "gave_up" ? `Gave up after ${i.retry.attempts} tries` : (() => { const r = i.decision.reasons[0]; return r ? `${WHO[r.owner]}: ${r.code}` : "Nothing"; })(),
               reasons: i.decision.reasons.map((r) => ({ code: r.code, owner: r.owner, ownerLabel: WHO[r.owner], plain: r.plain, fix: r.fix })),
             }))} />
           </div>
