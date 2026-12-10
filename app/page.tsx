@@ -43,7 +43,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
             <li>Install the app on the repositories that run your release checks. It only reads pull requests and checks.</li>
             <li>Your pull requests appear here by themselves, each with a verdict and the next step.</li>
           </ol>
-          <p className="mute" style={{ fontSize: 13 }}>Assessment Verdict is an independent tool. It is not made by GitHub or by any release-check vendor. You sign in on github.com, we never see your GitHub password, and the app only gets read access to pull requests and checks.</p>
+          <p className="mute" style={{ fontSize: 13 }}>Assessment Verdict is an independent tool. It is not made by GitHub or by any release-check vendor. The app only gets read access to pull requests and checks.</p>
           <div className="row"><a className="btn" href="/api/auth/login">Sign in with GitHub</a>
             <form method="post" action="/api/replay" style={{ display: "inline" }}><button className="alt">Look at sample data</button></form></div>
         </div>
