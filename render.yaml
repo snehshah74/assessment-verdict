@@ -1,22 +1,24 @@
 # Render Blueprint: New > Blueprint, pick this repo.
-# A persistent disk needs a paid instance (starter). Free instances lose their files on every restart.
+# Free plan: no card needed. Limits: the service sleeps after about 15 minutes idle, and files are
+# erased on every restart or redeploy, so settings, decisions and the audit log reset.
+# To keep data, change plan to starter and uncomment the disk and DATA_DIR lines (paid).
 services:
   - type: web
     name: assessment-verdict
     runtime: node
-    plan: starter
+    plan: free
     buildCommand: npm ci && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
-    disk:
-      name: data
-      mountPath: /data
-      sizeGB: 1
+    # disk:
+    #   name: data
+    #   mountPath: /data
+    #   sizeGB: 1
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: DATA_DIR
-        value: /data
+      # - key: DATA_DIR
+      #   value: /data
       - key: REPO
         value: example-org/example-repo   # change to the repo you watch
       - key: ADMIN_TOKEN
