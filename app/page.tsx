@@ -4,12 +4,15 @@ import { LABEL, WHO, COLOR, MERGE } from "@/lib/ui.ts";
 import { getStatus } from "@/lib/status.ts";
 import { PLACEHOLDER_REPO } from "@/lib/repo.ts";
 import { getViewer } from "@/lib/viewer.ts";
+import { refreshIfStale } from "@/lib/sync.ts";
+import { tokenFor } from "@/lib/ghapp.ts";
 export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ repo?: string; error?: string; msg?: string; sample?: string }> }) {
   const sp = await searchParams;
   const sample = sp.sample === "1";
   const v = await getViewer({ sample });
+  if (v.canSync && !sample) refreshIfStale(v.ns, () => tokenFor(v.ns));
   const store = storeFor(v.ns);
   const repos = store.repos();
   const repo = sp.repo || (v.mode === "single" ? DEFAULT_REPO : repos[0] || "");

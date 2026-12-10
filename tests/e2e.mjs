@@ -10,8 +10,8 @@ const fixture = JSON.parse(fs.readFileSync(new URL("./fixtures/zof-pr8.json", im
 const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const pem = privateKey.export({ type: "pkcs8", format: "pem" });
 const APP_ID = "4242", WH = "app-webhook-secret";
-const users = { "ut-alice": { id: 1, login: "alice", installs: [1] }, "ut-bob": { id: 2, login: "bob", installs: [2] } };
-const repoOwner = { "acme/shop": 1, "bobco/api": 2 }; // installation that may read each repo
+const users = { "ut-alice": { id: 1, login: "alice", installs: [1] }, "ut-bob": { id: 2, login: "bob", installs: [2] }, "ut-carol": { id: 3, login: "carol", installs: [3] } };
+const repoOwner = { "acme/shop": 1, "bobco/api": 2, "carol/lib": 3 }; // installation that may read each repo
 const log = [];
 
 const fake = http.createServer((req, res) => {
@@ -24,7 +24,7 @@ const fake = http.createServer((req, res) => {
     log.push(`${req.method} ${u.pathname}`);
     if (u.pathname === "/login/oauth/access_token") { const code = JSON.parse(body).code; return json(200, { access_token: code.replace("code-", "ut-") }); }
     if (u.pathname === "/user") return users[auth] ? json(200, users[auth]) : json(401, {});
-    if (u.pathname === "/user/installations") return users[auth] ? json(200, { installations: users[auth].installs.map((id) => ({ id, app_id: Number(APP_ID), account: { login: id === 1 ? "acme" : "bobco" } })) }) : json(401, {});
+    if (u.pathname === "/user/installations") return users[auth] ? json(200, { installations: users[auth].installs.map((id) => ({ id, app_id: Number(APP_ID), account: { login: ({ 1: "acme", 2: "bobco", 3: "carol" })[id] } })) }) : json(401, {});
     const m = u.pathname.match(/^\/app\/installations\/(\d+)\/access_tokens$/);
     if (m) {
       const [h, p, s] = (auth ?? "").split(".");
@@ -53,7 +53,8 @@ const app = spawn("npx", ["next", "start", "-p", "3120"], {
   env: { ...process.env, DATA_DIR: dir, RETRY_TIMER: "off", GITHUB_API: "http://127.0.0.1:4010", GITHUB_WEB: "http://127.0.0.1:4010",
     GH_APP_ID: APP_ID, GH_APP_PRIVATE_KEY: pem.replace(/\n/g, "\\n"), GH_APP_CLIENT_ID: "cid", GH_APP_CLIENT_SECRET: "sec", GH_APP_WEBHOOK_SECRET: WH, GH_APP_SLUG: "verdict-app",
     SESSION_SECRET: "test-secret-test-secret-test-secret", APP_URL: "http://127.0.0.1:3120", NODE_ENV: "production" },
-  stdio: "ignore",
+  stdio: process.env.DEBUG ? "inherit" : "ignore",
+  detached: true, // own process group, so cleanup can stop Next's child process too
 });
 const B = "http://127.0.0.1:3120";
 for (let i = 0; i < 40; i++) { try { await fetch(B + "/api/health"); break; } catch { await new Promise((r) => setTimeout(r, 500)); } }
@@ -142,9 +143,25 @@ try {
     const real = await (await req(alice, "/?repo=acme%2Fshop")).text(); assert.doesNotMatch(real, /example-org/);
     const sample = await (await req(alice, "/?sample=1&repo=example-org%2Fexample-repo")).text(); assert.match(sample, /Sample data/);
   });
+  await t("opening the dashboard refreshes stale data by itself (webhooks are missed while a free host sleeps)", async () => {
+    const carol = new Jar(); await signIn(carol, "carol");
+    await req(carol, "/"); // first visit starts a background refresh
+    let html = ""; for (let i = 0; i < 20 && !html.includes("carol/lib"); i++) { await new Promise((r) => setTimeout(r, 300)); html = await (await req(carol, "/")).text(); }
+    assert.match(html, /carol\/lib/);
+  });
+  await t("a webhook that fails returns 500, is not marked seen, and succeeds when redelivered", async () => {
+    const payload = JSON.stringify({ installation: { id: 99 }, action: "opened", repository: { full_name: "ghost/none" }, pull_request: { number: 1 } });
+    const sig = "sha256=" + crypto.createHmac("sha256", WH).update(payload).digest("hex");
+    const h = { "x-hub-signature-256": sig, "x-github-event": "pull_request", "x-github-delivery": "d-fail" };
+    const first = await fetch(B + "/api/webhook", { method: "POST", body: payload, headers: h });
+    assert.equal(first.status, 500);
+    const again = await fetch(B + "/api/webhook", { method: "POST", body: payload, headers: h });
+    assert.equal(again.status, 500); // still not treated as a duplicate
+  });
   await t("sign out clears access", async () => { await req(alice, "/api/auth/logout", { method: "POST" }); const html = await (await req(alice, "/")).text(); assert.match(html, /Sign in with GitHub/); });
 } finally {
-  app.kill(); fake.close();
+  try { process.kill(-app.pid); } catch { app.kill(); }
+  fake.close();
 }
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

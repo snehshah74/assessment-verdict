@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { go } from "@/lib/http.ts";
 import { getViewer } from "@/lib/viewer.ts";
 import { tokenFor } from "@/lib/ghapp.ts";
-import { syncInstallation, syncRepo } from "@/lib/sync.ts";
+import { markSynced, syncInstallation, syncRepo } from "@/lib/sync.ts";
 import { parseRepo } from "@/lib/repo.ts";
 export const dynamic = "force-dynamic";
 
@@ -20,6 +20,7 @@ export async function POST(req: Request) {
     const token = await tokenFor(v.ns);
     if (v.mode === "app" && !repo) {
       const r = await syncInstallation(v.ns, token!);
+      markSynced(v.ns);
       return back(req, "", "msg", `Synced ${r.prs} pull requests from ${r.repos} repositories${r.failed.length ? `; ${r.failed.length} could not be read` : ""}.`);
     }
     if (!repo) return back(req, "", "error", "Type a repository first, as owner/name, for example acme/shop.");
