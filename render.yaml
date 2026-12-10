@@ -1,0 +1,31 @@
+# Render Blueprint: New > Blueprint, pick this repo.
+# A persistent disk needs a paid instance (starter). Free instances lose their files on every restart.
+services:
+  - type: web
+    name: assessment-verdict
+    runtime: node
+    plan: starter
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    disk:
+      name: data
+      mountPath: /data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATA_DIR
+        value: /data
+      - key: REPO
+        value: example-org/example-repo   # change to the repo you watch
+      - key: ADMIN_TOKEN
+        generateValue: true
+      - key: WEBHOOK_SECRET
+        generateValue: true
+      - key: API_TOKEN
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: GITHUB_TOKEN
+        sync: false                        # you paste it in the dashboard
