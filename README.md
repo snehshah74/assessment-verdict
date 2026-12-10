@@ -25,32 +25,25 @@ Authorized is only reachable when every required check passed, approvals are sat
 - Service tier and owner mapping are not exposed by the check, so tier is a setting and owner is read from the text.
 - Storage is one JSON file (`DATA_DIR`). For real hosting use a persistent disk or replace `lib/store.ts` with a database.
 
-## Two ways to run it
-**1. Static browser demo (Cloudflare Pages, no server).** Same engine, sample data, no GitHub connection, settings not protected.
-
-    npm install
-    npm run build:static      # writes dist/
-
-Cloudflare Pages: connect the repo, build command `npm run build:static`, output directory `dist`.
-Or drag the built `dist` folder into Pages, or run `npx wrangler pages deploy dist`.
-
-**2. Full service (Next.js, runs on Railway or any server that stays up).**
+## Run locally
 
     npm install
     cp .env.example .env.local     # set ADMIN_TOKEN at least
     npm run dev
 
-### Deploy on Railway
-1. New project, Deploy from GitHub repo, pick this repo. `railway.json` sets the build, start and health check.
-2. Add a Volume to the service and mount it at `/data`. Set `DATA_DIR=/data` so settings, decisions and the audit log survive restarts.
-3. Set variables from `.env.example`: `ADMIN_TOKEN`, `WEBHOOK_SECRET`, `API_TOKEN`, `GITHUB_TOKEN` (fine-grained, read-only: Pull requests, Checks, Metadata, only the repos you want), `REPO`.
-4. Generate a public domain under Settings, Networking.
-5. In the GitHub repo you want to watch: Settings, Webhooks, add `https://<your-domain>/api/webhook`, content type JSON, secret = `WEBHOOK_SECRET`, events: Pull requests and Check runs.
-6. Open the site, press "Sync from GitHub".
+Open http://localhost:3000 and press "Load sample (12 PRs)".
 
-Retries run in the server process every minute (set `RETRY_TIMER=off` to disable). Run a single instance: the store is one file, so do not scale to several replicas without moving to a database.
+## Deploy on Render
+1. Render dashboard: New, Blueprint, pick this repo. `render.yaml` creates one web service with a 1 GB persistent disk at `/data` and generates `ADMIN_TOKEN`, `WEBHOOK_SECRET`, `API_TOKEN` and `CRON_SECRET`.
+2. Paste `GITHUB_TOKEN` (fine-grained, read-only: Pull requests, Checks, Metadata, only the repos you want to watch) and set `REPO`.
+3. Read the generated `WEBHOOK_SECRET` and `ADMIN_TOKEN` from the service's Environment tab.
+4. In the GitHub repo you want to watch: Settings, Webhooks, add `https://<your-service>.onrender.com/api/webhook`, content type JSON, secret = `WEBHOOK_SECRET`, events: Pull requests and Check runs.
+5. Open the site and press "Sync from GitHub".
 
-On Vercel the in-process timer is skipped; `vercel.json` schedules `/api/cron/retry` instead, and Vercel's disk is temporary, so add a database first.
+Notes:
+- A persistent disk needs a paid instance. Free instances sleep when idle and lose their files on restart, so settings and the audit log would be lost and retries would stop.
+- Retries run in the server process every minute (`RETRY_TIMER=off` disables). Run one instance only: the store is a single file.
+- To use an external scheduler instead, call `GET /api/cron/retry` with `Authorization: Bearer $CRON_SECRET`.
 
 ## Endpoints
 - `GET /`, `/pr/:n?repo=`, `/settings`: pages
@@ -58,4 +51,4 @@ On Vercel the in-process timer is skipped; `vercel.json` schedules `/api/cron/re
 - `POST /api/assess` (Bearer `API_TOKEN`): send a snapshot, get verdict, reasons, hash
 - `GET /api/evidence/:n?repo=`: evidence record and hash
 - `GET /api/health`: liveness
-- `GET /api/cron/retry` (Bearer `CRON_SECRET`): re-assess due retries, 25 per run (for external schedulers)
+- `GET /api/cron/retry` (Bearer `CRON_SECRET`): re-assess due retries, 25 per run (for an external scheduler)
