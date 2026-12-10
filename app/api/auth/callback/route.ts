@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { appConfigured, userInstallations, webBase } from "@/lib/ghapp.ts";
-import { COOKIE, cookieOpts, seal } from "@/lib/session.ts";
+import { appConfigured, forgetInstallations, userInstallations, webBase } from "@/lib/ghapp.ts";
+import { COOKIE, cookieOpts, seal, unseal, type Session } from "@/lib/session.ts";
 import { go, publicOrigin } from "@/lib/http.ts";
 export const dynamic = "force-dynamic";
 
@@ -11,9 +11,17 @@ export async function GET(req: Request) {
   if (!appConfigured()) return go(req, "/");
   const q = new URL(req.url).searchParams;
   const code = q.get("code");
-  // A callback without a code is GitHub's "install finished" redirect with no sign-in step: send them to sign in.
-  if (!code) return go(req, q.get("installation_id") ? "/api/auth/login" : "/");
-  if (!q.get("state") || q.get("state") !== cookieOf(req, COOKIE.state)) return go(req, "/?error=" + encodeURIComponent("Sign-in expired or was not started here. Try again."));
+  const state = q.get("state");
+  // GitHub's "install finished" redirect carries a code but no state of ours, because we did not start it.
+  // Never exchange that code. If the person is already signed in, just show them the refreshed list;
+  // otherwise start a normal sign-in.
+  if (q.get("installation_id") && (!code || !state || state !== cookieOf(req, COOKIE.state))) {
+    const sess = unseal<Session>(decodeURIComponent(cookieOf(req, COOKIE.session) ?? ""));
+    if (sess) { forgetInstallations(sess.token); return go(req, "/?msg=" + encodeURIComponent("App installed. Press Sync my repositories.")); }
+    return go(req, "/api/auth/login");
+  }
+  if (!code) return go(req, "/");
+  if (!state || state !== cookieOf(req, COOKIE.state)) return go(req, "/?error=" + encodeURIComponent("Sign-in expired or was not started here. Try again."));
   const tok = await fetch(`${webBase()}/login/oauth/access_token`, {
     method: "POST",
     headers: { accept: "application/json", "content-type": "application/json" },
