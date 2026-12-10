@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { go } from "@/lib/http.ts";
 import { fetchSnapshot, listPulls, newCtx, GhError } from "@/lib/github.ts";
 import { ingest } from "@/lib/pipeline.ts";
 import { store } from "@/lib/store.ts";
@@ -7,7 +8,7 @@ import { parseRepo } from "@/lib/repo.ts";
 export const dynamic = "force-dynamic";
 
 const back = (req: Request, repo: string, key: "error" | "msg", text: string) =>
-  NextResponse.redirect(new URL(`/?repo=${encodeURIComponent(repo)}&${key}=${encodeURIComponent(text)}`, req.url), 303);
+  go(req, `/?repo=${encodeURIComponent(repo)}&${key}=${encodeURIComponent(text)}`);
 
 export async function POST(req: Request) {
   const form = await req.formData();

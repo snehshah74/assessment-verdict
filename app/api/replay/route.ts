@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { go } from "@/lib/http.ts";
 import { ingest } from "@/lib/pipeline.ts";
 import { trialReplay } from "@/lib/replay.ts";
 import { DEFAULT_REPO } from "@/lib/env.ts";
@@ -8,5 +9,5 @@ export async function POST(req: Request) {
   const form = await req.formData().catch(() => null);
   const repo = parseRepo(String(form?.get("repo") ?? "")) ?? DEFAULT_REPO;
   for (const s of trialReplay(repo)) ingest(s, "replay");
-  return NextResponse.redirect(new URL(`/?repo=${encodeURIComponent(repo)}&msg=${encodeURIComponent("Loaded 12 sample pull requests.")}`, req.url), 303);
+  return go(req, `/?repo=${encodeURIComponent(repo)}&msg=${encodeURIComponent("Loaded 12 sample pull requests.")}`);
 }
