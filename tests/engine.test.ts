@@ -114,18 +114,58 @@ test("evidence hash is stable across exports and changes when the policy in forc
 import { parseZofCheck } from "../lib/github.ts";
 import { trialReplay } from "../lib/replay.ts";
 
-test("parse: Zof check text with capability_unavailable becomes a Zof-side could-not-run unit test", () => {
-  const p = parseZofCheck({ name: "Zof / Control", status: "completed", conclusion: "failure", output: { title: "RELEASE BLOCKED: evidence missing", summary: "Why: A check couldn't run. capability_unavailable. No owner is known for these files." } });
-  assert.equal(p.checks[0].state, "could_not_run");
-  assert.equal(p.checks[0].reason, "capability_unavailable");
+import fs from "node:fs";
+const fx = (n: string) => JSON.parse(fs.readFileSync(new URL(`./fixtures/${n}`, import.meta.url), "utf8"));
+
+test("parse (real PR check): unit tests could not run, sign-off not run, approval needs an owner, review passed, not enforced", () => {
+  const p = parseZofCheck(fx("zof-pr8.json"));
+  const by = (id: string) => p.checks.find((c) => c.id === id)!;
+  assert.equal(by("unit-tests").state, "could_not_run");
+  assert.equal(by("unit-tests").reason, "capability_unavailable");
+  assert.equal(by("a-person-signed-off-the-code-review").state, "not_run");
+  assert.equal(by("code-review-ran-on-this-commit").state, "passed");
+  assert.equal(p.approvalRequired, true);
+  assert.equal(p.approvalSatisfied, false);
   assert.equal(p.ownerKnown, false);
+  assert.equal(p.enforcementOn, false);
+  assert.deepEqual(p.codes.sort(), ["approval_required", "capability_unavailable", "missing_blocking_evidence"]);
+});
+test("parse (real PR check): 'No release policy yet' becomes an org-side could-not-assess", () => {
+  const p = parseZofCheck(fx("zof-no-policy.json"));
+  assert.ok(p.checks.some((c) => c.reason === "policy_not_published" && c.state === "could_not_run"));
+  assert.ok(p.checks.some((c) => c.reason === "no_verification_result" && c.state === "not_run"));
+  const d = assess({ ...base(), checks: p.checks }, block);
+  assert.equal(d.verdict, "cannot_assess");
+  assert.ok(d.reasons.some((r) => r.code === "policy_not_published" && r.owner === "org"));
 });
 test("parse: no Zof check on the commit is missing evidence, never a pass", () => {
   assert.equal(parseZofCheck(undefined).checks[0].state, "not_run");
 });
-test("parse: red check with no recorded reason is 'unrecorded', not dropped", () => {
+test("parse: a check still running is not a pass", () => {
+  const p = parseZofCheck({ name: "Zof / Control", status: "in_progress", conclusion: null });
+  assert.equal(p.checks[0].state, "not_run");
+});
+test("parse: red check with no recorded reason is 'unrecorded', not dropped; unknown state wording never passes", () => {
   const p = parseZofCheck({ name: "Zof / Control", status: "completed", conclusion: "failure", output: { title: "RELEASE BLOCKED", summary: "" } });
   assert.equal(p.checks[0].reason, "unrecorded");
+  const q = parseZofCheck({ name: "Zof / Control", status: "completed", conclusion: "failure", output: { title: "x", summary: "### ⚠️ Lint · Something new" } });
+  assert.equal(q.checks[0].state, "could_not_run");
+});
+test("full path on real data: PR 8 cannot be assessed, tells who fixes what, warns about nothing it invented", () => {
+  const p = parseZofCheck(fx("zof-pr8.json"));
+  const s = base({ tier: null, enforcementOn: p.enforcementOn ?? false, checks: p.checks, approvals: { required: p.approvalRequired, satisfied: p.approvalSatisfied, ownerKnown: p.ownerKnown } });
+  const d = assess(s, block);
+  assert.equal(d.verdict, "cannot_assess");
+  assert.equal(d.mergeEffect, "none");
+  assert.deepEqual(d.reasons.map((r) => r.code).sort(), ["capability_unavailable", "missing_blocking_evidence", "owner_unmapped", "tier_unset"]);
+});
+test("repo input is normalized: URLs, .git, spaces", async () => {
+  const { parseRepo } = await import("../lib/repo.ts");
+  assert.equal(parseRepo(" https://github.com/acme/shop.git "), "acme/shop");
+  assert.equal(parseRepo("github.com/acme/shop/pull/3"), "acme/shop");
+  assert.equal(parseRepo("acme/shop"), "acme/shop");
+  assert.equal(parseRepo("shop"), null);
+  assert.equal(parseRepo(""), null);
 });
 test("replay of the trial: 12 of 12 PRs cannot be assessed and none authorized", () => {
   const all = trialReplay().map((s) => assess(s, block));

@@ -1,0 +1,9 @@
+{
+  "name": "Zof / Control",
+  "status": "completed",
+  "conclusion": "action_required",
+  "output": {
+    "title": "No release policy yet",
+    "summary": "An administrator must choose and publish a policy in [Release policies](https://console.zof.ai/release-policies) before this change can be authorized.\n\n### Why\n- No verification run exists for this change yet. ([Why?](https://console.zof.ai/help/reason-codes#no_verification_result))\n- No release policy has been published. ([Why?](https://console.zof.ai/help/reason-codes#policy_not_published))"
+  }
+}

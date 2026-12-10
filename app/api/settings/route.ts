@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { store } from "@/lib/store.ts";
 import { ingest } from "@/lib/pipeline.ts";
-import { okRepo } from "@/lib/env.ts";
+import { parseRepo } from "@/lib/repo.ts";
 export const dynamic = "force-dynamic";
 export async function POST(req: Request) {
   const f = await req.formData();
-  const repo = String(f.get("repo") ?? "");
+  const repo = parseRepo(String(f.get("repo") ?? "")) ?? "";
   const back = (msg: string) => NextResponse.redirect(new URL(`/settings?repo=${encodeURIComponent(repo)}&msg=${encodeURIComponent(msg)}`, req.url), 303);
-  if (!okRepo(repo)) return back("Repo must look like owner/name");
+  if (!repo) return back("Repo must look like owner/name");
   const admin = process.env.ADMIN_TOKEN;
   if (!admin) return back("Changes are off: ADMIN_TOKEN is not set on the server");
   if (String(f.get("token")) !== admin) return back("Wrong admin token. Nothing changed.");

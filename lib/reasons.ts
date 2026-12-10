@@ -31,6 +31,7 @@ export const REASONS: Record<string, Reason> = Object.fromEntries(
     R("unmapped_files", "not_assessed", "repo", false, "Some changed files belong to no service in the system map.", "Map those files to a service in System map, or add a zof.yaml."),
     R("unit_no_test_framework", "not_assessed", "repo", false, "No test framework was found in this repo.", "Add or configure a test command."),
     R("missing_blocking_evidence", "not_assessed", "repo", false, "A required check has not reported a result for this commit.", "Run the check, or push a new commit."),
+    R("insufficient_evidence", "not_assessed", "repo", false, "A check reported a result that does not meet the rule (for example, changed lines are untested).", "Add tests for the changed lines, then push a new commit."),
     R("no_verification_result", "not_assessed", "repo", false, "No verification run exists for this change yet.", "Wait for verification, or run it."),
     R("policy_not_published", "not_assessed", "org", false, "No release policy has been published.", "An org admin publishes the first release policy."),
     R("owner_unmapped", "not_assessed", "repo", false, "The approval rule needs an owner and none is mapped to these files.", "Map an owner in System map."),
