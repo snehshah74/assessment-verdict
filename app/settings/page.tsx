@@ -6,9 +6,9 @@ export default async function Settings({ searchParams }: { searchParams: Promise
   const sp = await searchParams;
   const v = await getViewer();
   const store = storeFor(v.ns);
-  const repo = sp.repo || (v.mode === "single" ? DEFAULT_REPO : store.repos()[0] || "");
-  const cfg = store.getConfig(repo);
-  const audit = store.audit(repo);
+  const repo = sp.repo || (v.mode === "single" ? DEFAULT_REPO : (await store.repos())[0] || "");
+  const cfg = await store.getConfig(repo);
+  const audit = await store.audit(repo);
   return (
     <>
       <div className="crumb">Settings</div>

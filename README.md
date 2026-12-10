@@ -23,7 +23,7 @@ Authorized is only reachable when every required check passed, approvals are sat
 - Not tested against live GitHub. Run "Sync from GitHub" once with a read-only token and check the result.
 - The parser reads reason codes from the check's text using the vendor's published codes. If the wording changes, adjust `parseZofCheck` in `lib/github.ts`.
 - Service tier and owner mapping are not exposed by the check, so tier is a setting and owner is read from the text.
-- Storage is one JSON file (`DATA_DIR`). For real hosting use a persistent disk or replace `lib/store.ts` with a database.
+- Storage: set `DATABASE_URL` to a Postgres connection string (tables are created on first start). Without it, data goes to a JSON file (`DATA_DIR`), which is only for local use: free hosts erase it on restart.
 
 ## Run locally
 

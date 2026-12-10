@@ -26,23 +26,23 @@ async function handle(req: Request) {
   if (!fromApp && !fromOwner) return NextResponse.json({ error: "bad signature" }, { status: 401 });
 
   const id = req.headers.get("x-github-delivery") ?? "";
-  if (id && store.seen(id)) return NextResponse.json({ ok: true, duplicate: true }); // idempotent
+  if (id && (await store.seen(id))) return NextResponse.json({ ok: true, duplicate: true }); // idempotent
   const event = req.headers.get("x-github-event");
   const p = JSON.parse(body);
   const instId: number | undefined = fromApp ? p.installation?.id : undefined;
   if (fromApp && !instId) return NextResponse.json({ error: "no installation in payload" }, { status: 400 });
   const ns = fromApp ? `i:${instId}` : "server";
-  const done = (x: object) => { if (id) store.markSeen(id); return NextResponse.json({ ok: true, ...x }); };
+  const done = async (x: object) => { if (id) await store.markSeen(id); return NextResponse.json({ ok: true, ...x }); };
 
   // Install lifecycle: fill the dashboard as soon as the app is installed; forget everything when it is removed.
-  if (fromApp && event === "installation" && p.action === "deleted") { purge(ns); return done({ purged: ns }); }
+  if (fromApp && event === "installation" && p.action === "deleted") { await purge(ns); return await done({ purged: ns }); }
   if (fromApp && ((event === "installation" && p.action === "created") || (event === "installation_repositories" && p.action === "added"))) {
     void tokenFor(ns).then((t) => (t ? syncInstallation(ns, t) : undefined)).catch((e) => console.error("backfill:", (e as Error).message));
-    return done({ backfill: ns });
+    return await done({ backfill: ns });
   }
 
   const repo: string = p.repository?.full_name ?? "";
-  if (!okRepo(repo)) return done({ ignored: event });
+  if (!okRepo(repo)) return await done({ ignored: event });
   let prs: number[] = [];
   if (event === "pull_request" && ["opened", "synchronize", "reopened", "ready_for_review"].includes(p.action)) prs = [p.pull_request?.number];
   if (event === "check_run" && p.check_run?.name === ZOF_CHECK && p.action === "completed") {
@@ -50,18 +50,18 @@ async function handle(req: Request) {
     if (prs.length === 0 && p.check_run?.head_sha) prs = await pullsForSha(repo, p.check_run.head_sha, await tokenFor(ns)).catch(() => []); // forks
   }
   prs = prs.filter(Boolean);
-  if (prs.length === 0) return done({ ignored: event });
+  if (prs.length === 0) return await done({ ignored: event });
 
   const token = await tokenFor(ns);
   const s = storeFor(ns);
   const out: { pr: number; verdict: string }[] = [];
   for (const pr of prs) {
-    const prev = s.get(repo, pr);
-    const snap = await fetchSnapshot(repo, pr, token, s.getConfig(repo));
-    const r = ingest(snap, "github", prev && prev.snapshot.headSha === snap.headSha ? prev.attempts : 0, Date.now(), false, ns);
+    const prev = await s.get(repo, pr);
+    const snap = await fetchSnapshot(repo, pr, token, await s.getConfig(repo));
+    const r = await ingest(snap, "github", prev && prev.snapshot.headSha === snap.headSha ? prev.attempts : 0, Date.now(), false, ns);
     out.push({ pr, verdict: r.decision.verdict });
   }
-  return done({ ns, results: out });
+  return await done({ ns, results: out });
 }
 
 export async function POST(req: Request) {
