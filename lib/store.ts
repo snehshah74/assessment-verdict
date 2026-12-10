@@ -128,7 +128,6 @@ async function pgBackend(url: string): Promise<Backend> {
 
 let backendP: Promise<Backend> | null = null;
 const backend = () => (backendP ??= process.env.DATABASE_URL ? pgBackend(process.env.DATABASE_URL) : Promise.resolve(fileBackend()));
-export const usingDatabase = () => !!process.env.DATABASE_URL;
 
 // ---------------------------------------------------------------- public API
 export function storeFor(ns: string) {

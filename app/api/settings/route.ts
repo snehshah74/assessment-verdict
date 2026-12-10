@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { go } from "@/lib/http.ts";
 import { storeFor } from "@/lib/store.ts";
 import { getViewer } from "@/lib/viewer.ts";
