@@ -42,6 +42,7 @@ export const REASONS: Record<string, Reason> = Object.fromEntries(
     R("verification_contradicted", "outcome", "repo", false, "A result contradicts a required check.", "Fix it and push a new commit."),
     R("approval_required", "outcome", "repo", false, "A required approval is missing.", "An authorized reviewer approves on GitHub."),
     R("verification_unparseable", "not_assessed", "zof", true, "Zof could not read the result of a check it ran.", "Nothing to do. Zof retries."),
+    R("no_zof_check", "not_assessed", "org", true, "Zof has not reported on this commit. Its GitHub app may not be installed on this repository, or its check has not run yet.", "Install the Zof GitHub app on this repository, or push a new commit so Zof runs."),
     R("approval_invalid", "outcome", "repo", false, "An approval no longer counts, for example because it was given on an older commit.", "An authorized reviewer approves again on the latest commit."),
     R("approval_rejected", "outcome", "repo", false, "A reviewer requested changes.", "Resolve the review, push a new commit."),
   ].map((r) => [r.code, r]),

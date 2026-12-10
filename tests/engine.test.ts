@@ -138,8 +138,10 @@ test("parse (real PR check): 'No release policy yet' becomes an org-side could-n
   assert.equal(d.verdict, "cannot_assess");
   assert.ok(d.reasons.some((r) => r.code === "policy_not_published" && r.owner === "org"));
 });
-test("parse: no Zof check on the commit is missing evidence, never a pass", () => {
-  assert.equal(parseZofCheck(undefined).checks[0].state, "not_run");
+test("parse: no Zof check on the commit is its own reason, never a pass", () => {
+  const c = parseZofCheck(undefined).checks[0];
+  assert.equal(c.state, "not_run");
+  assert.equal(c.reason, "no_zof_check");
 });
 test("parse: a check still running is not a pass", () => {
   const p = parseZofCheck({ name: "Zof / Control", status: "in_progress", conclusion: null });
@@ -179,4 +181,14 @@ test("every reason code the parser can produce is in the reasons table", async (
   const codes = new Set([...src.matchAll(/["']([a-z]+(?:_[a-z]+)+)["']/g)].map((m) => m[1]).filter((c) => /^(capability|verification|approval|approver|policy|context|missing|no_verification|blocking|unit_|unmapped|owner_|tier_|insufficient|unrecorded)/.test(c)));
   for (const c of codes) assert.ok(REASONS[c], `unknown reason code in parser: ${c}`);
   assert.ok(codes.size > 8);
+});
+
+test("the demo set shows every verdict and each kind of owner", async () => {
+  const { demoSet } = await import("../lib/replay.ts");
+  const decisions = demoSet().map((d) => assess(d.snap, block));
+  const verdicts = new Set(decisions.map((d) => d.verdict));
+  for (const v of ["authorized", "denied", "awaiting_approval", "cannot_assess"]) assert.ok(verdicts.has(v as never), `demo lacks ${v}`);
+  const owners = new Set(decisions.flatMap((d) => d.reasons.filter((r) => r.kind === "not_assessed").map((r) => r.owner)));
+  for (const o of ["zof", "repo", "org"]) assert.ok(owners.has(o as never), `demo lacks a ${o}-owned gap`);
+  assert.ok(decisions.every((d) => d.verdict !== "authorized" || d.assessment === "complete"));
 });
