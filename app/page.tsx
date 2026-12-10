@@ -40,10 +40,10 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
           <h2>Connect your repositories</h2>
           <ol>
             <li>Sign in with GitHub.</li>
-            <li>Install the app on the repositories that run Zof. It only reads pull requests and checks.</li>
+            <li>Install the app on the repositories that run your release checks. It only reads pull requests and checks.</li>
             <li>Your pull requests appear here by themselves, each with a verdict and the next step.</li>
           </ol>
-          <p className="mute" style={{ fontSize: 13 }}>Assessment Verdict is an independent tool. It is not made by GitHub or Zof. You sign in on github.com, we never see your GitHub password, and the app only gets read access to pull requests and checks.</p>
+          <p className="mute" style={{ fontSize: 13 }}>Assessment Verdict is an independent tool. It is not made by GitHub or by any release-check vendor. You sign in on github.com, we never see your GitHub password, and the app only gets read access to pull requests and checks.</p>
           <div className="row"><a className="btn" href="/api/auth/login">Sign in with GitHub</a>
             <form method="post" action="/api/replay" style={{ display: "inline" }}><button className="alt">Look at sample data</button></form></div>
         </div>
@@ -58,7 +58,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
         {sp.error && <div className="note err">{sp.error}</div>}
         <div className="hero2">
           <h2>Signed in as {v.login}</h2>
-          <p className="mute">The app is not installed on any account you can access. Install it on the repositories that run Zof. It asks for read-only access to pull requests and checks.</p>
+          <p className="mute">The app is not installed on any account you can access. Install it on the repositories that run your release checks. It asks for read-only access to pull requests and checks.</p>
           {slug ? <a className="btn" href={`https://github.com/apps/${slug}/installations/new`}>Install on GitHub</a> : <p className="note err">The server has no GH_APP_SLUG set.</p>}
           <p className="mute" style={{ marginTop: 14 }}>After installing, come back to this page and refresh.</p>
         </div>
@@ -104,7 +104,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
       </div>
 
       {total === 0 ? (
-        <div className="panel empty"><h3>Nothing loaded yet</h3><p>{v.mode === "app" ? <>Press <b>Sync my repositories</b> to read the latest pull requests of every repository the app is installed on. After that, new pull requests and Zof results arrive by themselves.</> : <>Type a repository above and press <b>Sync from GitHub</b>. It reads the latest 20 pull requests and their Zof / Control check.</>} Or press <b>Load sample</b> to see 12 pull requests from a real trial.</p></div>
+        <div className="panel empty"><h3>Nothing loaded yet</h3><p>{v.mode === "app" ? <>Press <b>Sync my repositories</b> to read the latest pull requests of every repository the app is installed on. After that, new pull requests and check results arrive by themselves.</> : <>Type a repository above and press <b>Sync from GitHub</b>. It reads the latest 20 pull requests and their release check.</>} Or press <b>Load sample</b> to see 12 pull requests from a real trial.</p></div>
       ) : (
         <>
           <div className="tiles">

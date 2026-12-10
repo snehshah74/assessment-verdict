@@ -41,7 +41,7 @@ export default async function PR({ params, searchParams }: { params: Promise<{ n
 
       {s.retry.status !== "none" && (
         <div className="note" style={{ background: "var(--panel2)" }}>
-          {s.retry.status === "retrying" ? <>Zof-side failure. Retry {s.retry.attempt} of 5 at <span className="mono">{new Date(s.retry.nextAt).toISOString()}</span>. The server will check again by itself. Nothing for you to do.</> : <>Gave up after {s.retry.attempts} attempts. This needs a person.</>}
+          {s.retry.status === "retrying" ? <>Checker-side failure. Retry {s.retry.attempt} of 5 at <span className="mono">{new Date(s.retry.nextAt).toISOString()}</span>. The server will check again by itself. Nothing for you to do.</> : <>Gave up after {s.retry.attempts} attempts. This needs a person.</>}
         </div>
       )}
 

@@ -3,7 +3,7 @@ import path from "node:path";
 import type { Decision, EvidenceRecord, Policy, RetryState, Snapshot } from "./engine.ts";
 
 export interface RepoConfig extends Policy {
-  tier: number | null; // mirror of Zof's service tier until Zof exposes it
+  tier: number | null; // mirror of the checker's service tier until it exposes it
   enforcementOn: boolean; // fallback when the rules API cannot be read
 }
 export interface Stored {
