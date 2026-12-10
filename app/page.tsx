@@ -1,47 +1,104 @@
-import { store } from "@/lib/store.ts";
+import { storeFor } from "@/lib/store.ts";
 import { DEFAULT_REPO } from "@/lib/env.ts";
 import { LABEL, WHO, COLOR, MERGE } from "@/lib/ui.ts";
 import { getStatus } from "@/lib/status.ts";
 import { PLACEHOLDER_REPO } from "@/lib/repo.ts";
+import { getViewer } from "@/lib/viewer.ts";
 export const dynamic = "force-dynamic";
 
-export default async function Home({ searchParams }: { searchParams: Promise<{ repo?: string; error?: string; msg?: string }> }) {
+export default async function Home({ searchParams }: { searchParams: Promise<{ repo?: string; error?: string; msg?: string; sample?: string }> }) {
   const sp = await searchParams;
-  const repo = sp.repo || DEFAULT_REPO;
-  const items = store.list(repo);
+  const sample = sp.sample === "1";
+  const v = await getViewer({ sample });
+  const store = storeFor(v.ns);
+  const repos = store.repos();
+  const repo = sp.repo || (v.mode === "single" ? DEFAULT_REPO : repos[0] || "");
+  const items = repo ? store.list(repo) : [];
   const total = items.length;
-  const count = (v: string) => items.filter((i) => i.decision.verdict === v).length;
+  const count = (x: string) => items.filter((i) => i.decision.verdict === x).length;
   const na = count("cannot_assess");
   const blocks = items.filter((i) => i.decision.mergeEffect === "blocks").length;
   const gaps = new Map<string, { code: string; owner: string; fix: string; plain: string; n: number }>();
   for (const i of items) for (const r of i.decision.reasons) if (r.kind === "not_assessed") { const g = gaps.get(r.code) ?? { ...r, n: 0 }; g.n++; gaps.set(r.code, g); }
-  const cfg = store.getConfig(repo);
+  const cfg = store.getConfig(repo || PLACEHOLDER_REPO);
   const status = await getStatus();
+  const sq = sample ? "&sample=1" : "";
+  const slug = process.env.GH_APP_SLUG;
   const pct = (n: number) => (total ? (n / total) * 100 : 0);
+
+  if (v.mode === "app" && !sample && !v.signedIn) {
+    return (
+      <>
+        <div className="crumb">Assessment verdict</div>
+        <h1>See why a pull request could not be assessed, and who fixes it</h1>
+        {sp.error && <div className="note err">{sp.error}</div>}
+        <div className="hero2">
+          <h2>Connect your repositories</h2>
+          <ol>
+            <li>Sign in with GitHub.</li>
+            <li>Install the app on the repositories that run Zof. It only reads pull requests and checks.</li>
+            <li>Your pull requests appear here by themselves, each with a verdict and the next step.</li>
+          </ol>
+          <div className="row"><a className="btn" href="/api/auth/login">Sign in with GitHub</a>
+            <form method="post" action="/api/replay" style={{ display: "inline" }}><button className="alt">Look at sample data</button></form></div>
+        </div>
+      </>
+    );
+  }
+  if (v.mode === "app" && !sample && v.needsInstall) {
+    return (
+      <>
+        <div className="crumb">Assessment verdict</div>
+        <h1>One more step: install the app</h1>
+        {sp.error && <div className="note err">{sp.error}</div>}
+        <div className="hero2">
+          <h2>Signed in as {v.login}</h2>
+          <p className="mute">The app is not installed on any account you can access. Install it on the repositories that run Zof. It asks for read-only access to pull requests and checks.</p>
+          {slug ? <a className="btn" href={`https://github.com/apps/${slug}/installations/new`}>Install on GitHub</a> : <p className="note err">The server has no GH_APP_SLUG set.</p>}
+          <p className="mute" style={{ marginTop: 14 }}>After installing, come back to this page and refresh.</p>
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
-      <div className="crumb">Repository</div>
-      <h1 className="mono" style={{ fontSize: 20 }}>{repo}</h1>
+      <div className="crumb">{sample ? "Sample data" : v.inst ? v.inst.login : "Repository"}</div>
+      <h1 className="mono" style={{ fontSize: 20 }}>{repo || "No repository yet"}</h1>
       <p className="sub">Every pull request gets a verdict. When it could not be assessed, you see who fixes it and what to do.</p>
+      {sample && <div className="note">You are looking at sample data from a real trial, kept apart from your repositories. <a href="/">Exit sample</a></div>}
       {sp.error && <div className="note err">{sp.error}</div>}
       {sp.msg && <div className="note ok">{sp.msg}</div>}
-      <form method="post" className="row">
-        <input name="repo" defaultValue={repo === PLACEHOLDER_REPO ? "" : repo} placeholder="owner/name or a GitHub URL" size={36} aria-label="Repository" required />
-        <button formAction="/api/sync">Sync from GitHub</button>
-        <button formAction="/api/replay" className="alt" formNoValidate>Load sample (12 PRs)</button>
-      </form>
+      {repos.length > 1 && <div className="repos">{repos.map((r) => <a key={r} href={`/?repo=${encodeURIComponent(r)}${sq}`} className={r === repo ? "on" : ""}>{r}</a>)}</div>}
+      {!sample && (
+        <form method="post" className="row">
+          {v.mode === "single" && <input name="repo" defaultValue={repo === PLACEHOLDER_REPO ? "" : repo} placeholder="owner/name or a GitHub URL" size={36} aria-label="Repository" />}
+          {v.mode === "app" && repo && <input type="hidden" name="repo" value={repo} />}
+          <button formAction="/api/sync">{v.mode === "app" ? (repo ? "Sync this repository" : "Sync my repositories") : "Sync from GitHub"}</button>
+          {v.mode === "app" && repo && <button className="alt" formAction="/api/sync" formNoValidate name="repo" value="">Sync all repositories</button>}
+          <button formAction="/api/replay" className="alt" formNoValidate>Load sample (12 PRs)</button>
+        </form>
+      )}
       <div className="conn">
         <span className={status.github.reachable ? "on" : "off"}>GitHub {status.github.reachable ? "reachable" : "unreachable"}</span>
-        <span className={status.token ? "on" : "off"}>Token {status.token ? (status.github.authed ? "valid" : "rejected") : "not set"}</span>
-        {status.github.remaining !== undefined && <span className={status.github.remaining > 20 ? "on" : "off"}>{status.github.remaining}/{status.github.limit} requests left</span>}
-        <span className={status.webhook ? "on" : "off"}>Webhook secret {status.webhook ? "set" : "not set"}</span>
-        <span className={status.admin ? "on" : "off"}>Admin token {status.admin ? "set" : "not set"}</span>
+        {v.mode === "app" ? (
+          <>
+            <span className={v.signedIn ? "on" : "off"}>{v.signedIn ? `Signed in as ${v.login}` : "Not signed in"}</span>
+            <span className={status.webhook ? "on" : "off"}>Live updates {status.webhook ? "on (webhooks)" : "off"}</span>
+          </>
+        ) : (
+          <>
+            <span className={status.token ? "on" : "off"}>Token {status.token ? (status.github.authed ? "valid" : "rejected") : "not set"}</span>
+            {status.github.remaining !== undefined && <span className={status.github.remaining > 20 ? "on" : "off"}>{status.github.remaining}/{status.github.limit} requests left</span>}
+            <span className={status.webhook ? "on" : "off"}>Webhook secret {status.webhook ? "set" : "not set"}</span>
+            <span className={status.admin ? "on" : "off"}>Admin token {status.admin ? "set" : "not set"}</span>
+          </>
+        )}
         <span className={status.persistent ? "on" : "off"}>Storage {status.persistent ? "persistent" : "temporary"}</span>
       </div>
 
       {total === 0 ? (
-        <div className="panel empty"><h3>Nothing loaded yet</h3><p>Type a repository above and press <b>Sync from GitHub</b>. It reads the latest 20 pull requests and their Zof / Control check. Public repos work without a token; a token raises the limit from 60 to 5,000 requests an hour. Or press <b>Load sample</b> to see 12 pull requests from a real trial.</p></div>
+        <div className="panel empty"><h3>Nothing loaded yet</h3><p>{v.mode === "app" ? <>Press <b>Sync my repositories</b> to read the latest pull requests of every repository the app is installed on. After that, new pull requests and Zof results arrive by themselves.</> : <>Type a repository above and press <b>Sync from GitHub</b>. It reads the latest 20 pull requests and their Zof / Control check.</>} Or press <b>Load sample</b> to see 12 pull requests from a real trial.</p></div>
       ) : (
         <>
           <div className="tiles">
@@ -82,15 +139,15 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
           <div className="panel">
             <h2>Pull requests</h2>
             <table>
-              <thead><tr><th>#</th><th>Title</th><th>Verdict</th><th>Risk</th><th>Merge</th><th>Retry</th></tr></thead>
+              <thead><tr><th>#</th><th>Title</th><th>Verdict</th><th>Risk</th><th>Merge</th><th>Next step</th></tr></thead>
               <tbody>{items.map((i) => (
                 <tr key={i.snapshot.pr}>
-                  <td className="n"><a href={`/pr/${i.snapshot.pr}?repo=${encodeURIComponent(repo)}`}>#{i.snapshot.pr}</a></td>
-                  <td><a href={`/pr/${i.snapshot.pr}?repo=${encodeURIComponent(repo)}`} style={{ color: "var(--ink)" }}>{i.snapshot.title}</a></td>
+                  <td className="n"><a href={`/pr/${i.snapshot.pr}?repo=${encodeURIComponent(repo)}${sq}`}>#{i.snapshot.pr}</a></td>
+                  <td><a href={`/pr/${i.snapshot.pr}?repo=${encodeURIComponent(repo)}${sq}`} style={{ color: "var(--ink)" }}>{i.snapshot.title}</a></td>
                   <td><span className={`chip v-${i.decision.verdict}`}>{LABEL[i.decision.verdict]}</span></td>
                   <td>{i.decision.risk}</td>
                   <td className="mute">{MERGE(i.decision.mergeEffect)}</td>
-                  <td className="mute">{i.retry.status === "retrying" ? `attempt ${i.retry.attempt}` : i.retry.status === "gave_up" ? `gave up (${i.retry.attempts})` : "–"}</td>
+                  <td className="mute">{i.retry.status === "retrying" ? `rechecking (attempt ${i.retry.attempt})` : (() => { const r = i.decision.reasons[0]; return r ? `${WHO[r.owner]}: ${r.fix.split(". ")[0]}` : "Nothing"; })()}</td>
                 </tr>
               ))}</tbody>
             </table>
