@@ -19,6 +19,9 @@ export async function GET(req: Request) {
     if (sess) { forgetInstallations(sess.token); return go(req, "/?msg=" + encodeURIComponent("App installed. Press Sync my repositories.")); }
     return go(req, "/api/auth/login");
   }
+  // GitHub names itself in `iss` (RFC 9207). If it is present and is anyone else, this callback was not sent by GitHub.
+  const iss = q.get("iss");
+  if (iss && iss !== `${webBase()}/login/oauth`) return go(req, "/?error=" + encodeURIComponent("Sign-in came from an unexpected source and was refused."));
   if (!code) return go(req, "/");
   if (!state || state !== cookieOf(req, COOKIE.state)) return go(req, "/?error=" + encodeURIComponent("Sign-in expired or was not started here. Try again."));
   const tok = await fetch(`${webBase()}/login/oauth/access_token`, {

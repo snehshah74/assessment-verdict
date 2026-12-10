@@ -3,7 +3,7 @@ import type { Check } from "./engine.ts";
 import type { Snapshot } from "./engine.ts";
 
 const api = () => process.env.GITHUB_API || "https://api.github.com";
-export const ZOF_CHECK = "Zof / Control";
+export const ZOF_CHECK = process.env.CHECK_NAME || "Zof / Control";
 
 export class GhError extends Error {
   status: number;
@@ -41,7 +41,7 @@ function checkForCode(code: string): Check | null {
   switch (code) {
     case "capability_unavailable": case "capability_not_ready": case "unit_no_test_framework": return mk("Unit tests", "could_not_run");
     case "verification_unavailable": case "verification_unparseable": case "context_unavailable": case "approvals_unavailable":
-    case "policy_unavailable": case "policy_version_mismatch": return mk("Zof service", "could_not_run");
+    case "policy_unavailable": case "policy_version_mismatch": return mk("Checker service", "could_not_run");
     case "missing_blocking_evidence": case "no_verification_result": return mk("Required checks", "not_run");
     case "blocking_check_failed": case "verification_contradicted": return mk("Required checks", "failed");
     case "unmapped_files": return mk("System map", "could_not_run");
