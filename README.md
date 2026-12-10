@@ -51,8 +51,8 @@ Notes:
 Without these settings the service is single-owner: one repo, one token, one data store. With a GitHub App,
 anyone can sign in, install the app on their own repositories, and see only their own pull requests.
 
-What people get: pull requests arrive by webhook as soon as Zof posts its check, each one with a verdict, the
-reason, who fixes it and the next step; a "Check again now" button; background re-checks for Zof-side failures;
+What people get: pull requests arrive by webhook as soon as the release checker posts its check, each one with a verdict, the
+reason, who fixes it and the next step; a "Check again now" button; background re-checks for checker-side failures;
 settings per repository with an audit log. The app is read-only: it never writes to a repository.
 
 Create the app once (GitHub > Settings > Developer settings > GitHub Apps > New GitHub App):

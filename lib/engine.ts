@@ -75,7 +75,7 @@ export function assess(s: Snapshot, policy: Policy): Decision {
   failed.forEach((c) => add(c.reason ?? "blocking_check_failed"));
   unassessed.forEach((c) => add(c.reason ?? (c.state === "not_run" ? "missing_blocking_evidence" : "unrecorded")));
 
-  // Setup gaps that stop Zof rating or routing the change count as "not assessed", not "risky".
+  // Setup gaps that stop the checker rating or routing the change count as "not assessed", not "risky".
   if (s.approvals.required && !s.approvals.ownerKnown) add("owner_unmapped");
   if (s.tier === null) add("tier_unset");
   if (s.approvals.rejected) add("approval_rejected");
@@ -83,7 +83,7 @@ export function assess(s: Snapshot, policy: Policy): Decision {
 
   const notAssessedReasons = reasons.filter((r) => r.kind === "not_assessed");
   void notAssessedReasons;
-  // An unset tier means risk-based rules cannot be evaluated. Today Zof treats it as tier 0
+  // An unset tier means risk-based rules cannot be evaluated. Today the checker treats it as tier 0
   // (strictest); here it stays non-authorizing (fail closed) but is labelled a setup gap, not "Critical".
   const blockingGap = notAssessedReasons;
 
@@ -135,7 +135,7 @@ export function assess(s: Snapshot, policy: Policy): Decision {
     verdict === "authorized"
       ? "Every required check passed and approvals are satisfied."
       : verdict === "cannot_assess"
-        ? `Zof could not assess this change. This is not a finding that it is risky.${who}`
+        ? `The release checker could not assess this change. This is not a finding that it is risky.${who}`
         : verdict === "denied"
           ? "A required check failed."
           : "A required approval is missing.";
@@ -143,7 +143,7 @@ export function assess(s: Snapshot, policy: Policy): Decision {
   return { assessment, outcome, verdict, mergeEffect, conclusion, risk: riskOf(s.tier), reasons, title: titles[verdict], summary };
 }
 
-// ---- retries (PRD R3): bounded exponential backoff, Zof-side reasons only ----
+// ---- retries (PRD R3): bounded exponential backoff, checker-side reasons only ----
 export interface RetryPolicy { baseMs: number; factor: number; capMs: number; maxAttempts: number }
 export const DEFAULT_RETRY: RetryPolicy = { baseMs: 30_000, factor: 2, capMs: 600_000, maxAttempts: 5 };
 
