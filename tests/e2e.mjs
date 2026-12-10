@@ -49,16 +49,8 @@ const fake = http.createServer((req, res) => {
 await new Promise((r) => fake.listen(4010, "127.0.0.1", r));
 
 const dir = fs.mkdtempSync("/tmp/av-e2e-");
-// PG=1 runs the same flow against a real Postgres (embedded, throwaway) instead of the JSON file.
-let pg = null, dbUrl = "";
-if (process.env.PG === "1") {
-  const { default: EmbeddedPostgres } = await import("embedded-postgres"); // test-only: npm i --no-save embedded-postgres (not a dependency, so deploys stay light)
-  pg = new EmbeddedPostgres({ databaseDir: dir + "/pg", user: "av", password: "av", port: 54329, persistent: false });
-  await pg.initialise(); await pg.start(); await pg.createDatabase("av");
-  dbUrl = "postgres://av:av@127.0.0.1:54329/av";
-}
 const app = spawn("npx", ["next", "start", "-p", "3120"], {
-  env: { ...process.env, DATA_DIR: dir, ...(dbUrl ? { DATABASE_URL: dbUrl } : {}), RETRY_TIMER: "off", GITHUB_API: "http://127.0.0.1:4010", GITHUB_WEB: "http://127.0.0.1:4010",
+  env: { ...process.env, DATA_DIR: dir, RETRY_TIMER: "off", GITHUB_API: "http://127.0.0.1:4010", GITHUB_WEB: "http://127.0.0.1:4010",
     GH_APP_ID: APP_ID, GH_APP_PRIVATE_KEY: pem.replace(/\n/g, "\\n"), GH_APP_CLIENT_ID: "cid", GH_APP_CLIENT_SECRET: "sec", GH_APP_WEBHOOK_SECRET: WH, GH_APP_SLUG: "verdict-app",
     SESSION_SECRET: "test-secret-test-secret-test-secret", APP_URL: "http://127.0.0.1:3120", NODE_ENV: "production" },
   stdio: process.env.DEBUG ? "inherit" : "ignore",
@@ -178,7 +170,6 @@ try {
 } finally {
   try { process.kill(-app.pid); } catch { app.kill(); }
   fake.close();
-  if (pg) await pg.stop();
 }
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);

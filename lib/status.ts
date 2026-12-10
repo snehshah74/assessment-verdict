@@ -8,6 +8,6 @@ export async function getStatus(): Promise<Status> {
   return {
     github: memo.v,
     app: appConfigured(), token: !!process.env.GITHUB_TOKEN, admin: !!process.env.ADMIN_TOKEN,
-    webhook: !!(process.env.WEBHOOK_SECRET || process.env.GH_APP_WEBHOOK_SECRET), persistent: !!(process.env.DATABASE_URL || process.env.DATA_DIR),
+    webhook: !!(process.env.WEBHOOK_SECRET || process.env.GH_APP_WEBHOOK_SECRET), persistent: !!process.env.DATA_DIR,
   };
 }
