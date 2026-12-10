@@ -60,9 +60,10 @@ Create the app once (GitHub > Settings > Developer settings > GitHub Apps > New 
 | Field | Value |
 | --- | --- |
 | Homepage URL | your Render address |
-| Callback URL | `https://<your-address>/api/auth/callback` |
-| Setup URL | `https://<your-address>/api/auth/callback`, tick "Redirect on update" |
-| Request user authorization (OAuth) during installation | ticked |
+| Callback URL | `https://<your-address>/api/auth/callback` (GitHub asks for one; sign-in does not use it) |
+| Setup URL | `https://<your-address>/api/auth/installed`, tick "Redirect on update" |
+| Request user authorization (OAuth) during installation | not ticked |
+| Enable Device Flow | ticked (sign-in shows a code to type on github.com, so no sign-in URL ever comes back to this site) |
 | Webhook | active, URL `https://<your-address>/api/webhook`, a secret you choose |
 | Repository permissions | Checks: read-only. Pull requests: read-only. Metadata: read-only |
 | Subscribe to events | Pull request, Check run |

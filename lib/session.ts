@@ -19,5 +19,6 @@ export function unseal<T>(value: string | undefined): T | null {
     return JSON.parse(Buffer.concat([d.update(b.subarray(28)), d.final()]).toString("utf8")) as T;
   } catch { return null; }
 }
-export const COOKIE = { session: "av_session", state: "av_state", inst: "av_inst", anon: "av_anon" } as const;
+export const COOKIE = { session: "av_session", device: "av_device", inst: "av_inst", anon: "av_anon" } as const;
+export const cookieOf = (req: Request, name: string) => req.headers.get("cookie")?.split(/;\s*/).find((c) => c.startsWith(name + "="))?.slice(name.length + 1);
 export const cookieOpts = (req: Request, maxAge: number) => ({ httpOnly: true, sameSite: "lax" as const, secure: (req.headers.get("x-forwarded-proto") ?? new URL(req.url).protocol.replace(":", "")) === "https", path: "/", maxAge });
