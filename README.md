@@ -34,14 +34,15 @@ Authorized is only reachable when every required check passed, approvals are sat
 Open http://localhost:3000 and press "Load sample (12 PRs)".
 
 ## Deploy on Render
-1. Render dashboard: New, Blueprint, pick this repo. `render.yaml` creates one web service with a 1 GB persistent disk at `/data` and generates `ADMIN_TOKEN`, `WEBHOOK_SECRET`, `API_TOKEN` and `CRON_SECRET`.
+1. Render dashboard: New, Blueprint, pick this repo. `render.yaml` creates one free web service and generates `ADMIN_TOKEN`, `WEBHOOK_SECRET`, `API_TOKEN` and `CRON_SECRET`.
 2. Paste `GITHUB_TOKEN` (fine-grained, read-only: Pull requests, Checks, Metadata, only the repos you want to watch) and set `REPO`.
 3. Read the generated `WEBHOOK_SECRET` and `ADMIN_TOKEN` from the service's Environment tab.
 4. In the GitHub repo you want to watch: Settings, Webhooks, add `https://<your-service>.onrender.com/api/webhook`, content type JSON, secret = `WEBHOOK_SECRET`, events: Pull requests and Check runs.
 5. Open the site and press "Sync from GitHub".
 
 Notes:
-- A persistent disk needs a paid instance. Free instances sleep when idle and lose their files on restart, so settings and the audit log would be lost and retries would stop.
+- The blueprint uses Render's free plan, which needs no card. The service sleeps after about 15 minutes idle (the next visit takes about a minute to wake it) and its files are erased on every restart or redeploy, so settings, decisions and the audit log reset. Retries only run while it is awake, and a webhook sent while it sleeps may time out. Fine for a demo; use "Sync from GitHub" after it wakes.
+- To keep data, set `plan: starter` in `render.yaml`, uncomment the disk and `DATA_DIR` lines (a persistent disk needs a paid instance), or move the store to a database.
 - Retries run in the server process every minute (`RETRY_TIMER=off` disables). Run one instance only: the store is a single file.
 - To use an external scheduler instead, call `GET /api/cron/retry` with `Authorization: Bearer $CRON_SECRET`.
 
