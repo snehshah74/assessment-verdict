@@ -15,11 +15,11 @@ export async function POST(req: Request) {
   const to = (k: string, t: string) => go(req, `/pr/${pr}?repo=${encodeURIComponent(repo)}&${k}=${encodeURIComponent(t)}`);
   const v = await getViewer();
   const s = storeFor(v.ns);
-  if (!repo || !pr || !v.canSync || !s.get(repo, pr)) return go(req, "/?error=" + encodeURIComponent("Nothing to re-check."));
+  if (!repo || !pr || !v.canSync || !(await s.get(repo, pr))) return go(req, "/?error=" + encodeURIComponent("Nothing to re-check."));
   try {
-    const prev = s.get(repo, pr)!;
-    const snap = await fetchSnapshot(repo, pr, await tokenFor(v.ns), s.getConfig(repo));
-    const r = ingest(snap, "github", prev.snapshot.headSha === snap.headSha ? prev.attempts : 0, Date.now(), false, v.ns);
+    const prev = (await s.get(repo, pr))!;
+    const snap = await fetchSnapshot(repo, pr, await tokenFor(v.ns), await s.getConfig(repo));
+    const r = await ingest(snap, "github", prev.snapshot.headSha === snap.headSha ? prev.attempts : 0, Date.now(), false, v.ns);
     return to("msg", r.hash === prev.hash ? "Checked again: nothing has changed." : `Checked again: now ${r.decision.verdict.replace("_", " ")}.`);
   } catch (e) { return to("error", (e as Error).message); }
 }

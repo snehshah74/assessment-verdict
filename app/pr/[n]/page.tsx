@@ -10,7 +10,7 @@ export default async function PR({ params, searchParams }: { params: Promise<{ n
   const repo = sp.repo ?? "";
   const sample = sp.sample === "1";
   const v = await getViewer({ sample });
-  const s = storeFor(v.ns).get(repo, Number(n));
+  const s = await storeFor(v.ns).get(repo, Number(n));
   if (!s) notFound();
   const d = s.decision;
   return (

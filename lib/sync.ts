@@ -5,7 +5,7 @@ import { GhError } from "./github.ts";
 
 // Pull the latest pull requests of one repo into a namespace. Stops on auth errors (every call would fail the same way).
 export async function syncRepo(ns: string, repo: string, token: string | undefined, limit = 20) {
-  const cfg = storeFor(ns).getConfig(repo);
+  const cfg = await storeFor(ns).getConfig(repo);
   const ctx = newCtx();
   let ok = 0;
   const failed: number[] = [];
@@ -14,7 +14,7 @@ export async function syncRepo(ns: string, repo: string, token: string | undefin
   // A few at a time: fast enough to stay inside a request, gentle enough not to trip GitHub's abuse limits.
   for (let i = 0; i < numbers.length && !fatal; i += 5) {
     await Promise.all(numbers.slice(i, i + 5).map(async (n) => {
-      try { ingest(await fetchSnapshot(repo, n, token, cfg, ctx), "github", 0, Date.now(), false, ns); ok++; }
+      try { await ingest(await fetchSnapshot(repo, n, token, cfg, ctx), "github", 0, Date.now(), false, ns); ok++; }
       catch (e) { if (e instanceof GhError && (e.status === 401 || e.status === 403)) fatal = e; else failed.push(n); }
     }));
   }
