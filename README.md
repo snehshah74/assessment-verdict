@@ -21,7 +21,7 @@ Authorized is only reachable when every required check passed, approvals are sat
 - Tested (`npm test`, 15 tests): the engine, the rule above, retry backoff, evidence hash, the check-text parser.
 - Exercised locally: webhook signature and duplicate handling, machine API, settings with admin token, evidence export, retry route.
 - Not tested against live GitHub. Run "Sync from GitHub" once with a read-only token and check the result.
-- The parser reads reason codes from the check's text using the vendor's published codes. If the wording changes, adjust `parseZofCheck` in `lib/github.ts`.
+- The parser reads reason codes from the check's text using the vendor's published codes. If the wording changes, adjust `parseCheck` in `lib/github.ts`.
 - Service tier and owner mapping are not exposed by the check, so tier is a setting and owner is read from the text.
 - Storage is one JSON file (`DATA_DIR`). Free hosts erase it on restart.
 

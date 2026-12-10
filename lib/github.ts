@@ -3,7 +3,7 @@ import type { Check } from "./engine.ts";
 import type { Snapshot } from "./engine.ts";
 
 const api = () => process.env.GITHUB_API || "https://api.github.com";
-export const ZOF_CHECK = process.env.CHECK_NAME || "Zof / Control";
+export const CHECK_RUN = process.env.CHECK_NAME || "Zof / Control";
 
 export class GhError extends Error {
   status: number;
@@ -27,7 +27,7 @@ export async function gh<T>(path: string, token?: string): Promise<T> {
 }
 
 interface CheckRun { name: string; status: string; conclusion: string | null; output?: { title?: string | null; summary?: string | null; text?: string | null } }
-export interface ParsedZof {
+export interface ParsedCheck {
   checks: Check[]; ownerKnown: boolean; approvalRequired: boolean; approvalSatisfied: boolean; rejected: boolean;
   enforcementOn: boolean | null; // null = the check text does not say
   codes: string[];
@@ -50,11 +50,11 @@ function checkForCode(code: string): Check | null {
   }
 }
 
-// Pure parser for the "Zof / Control" check run. Tested on real check output (tests/fixtures).
-export function parseZofCheck(run: CheckRun | undefined): ParsedZof {
-  const out: ParsedZof = { checks: [], ownerKnown: true, approvalRequired: false, approvalSatisfied: true, rejected: false, enforcementOn: null, codes: [] };
+// Pure parser for the release check run. Tested on real check output (tests/fixtures).
+export function parseCheck(run: CheckRun | undefined): ParsedCheck {
+  const out: ParsedCheck = { checks: [], ownerKnown: true, approvalRequired: false, approvalSatisfied: true, rejected: false, enforcementOn: null, codes: [] };
   if (!run) {
-    out.checks.push({ id: "zof", name: ZOF_CHECK, required: true, state: "not_run", reason: "no_zof_check", detail: "No Zof / Control check on this commit." });
+    out.checks.push({ id: "checker", name: CHECK_RUN, required: true, state: "not_run", reason: "no_check_run", detail: "No release check on this commit." });
     return out;
   }
   const title = run.output?.title ?? "";
@@ -62,7 +62,7 @@ export function parseZofCheck(run: CheckRun | undefined): ParsedZof {
   const text = `${title}\n${summary}\n${run.output?.text ?? ""}`;
 
   if (run.status !== "completed") {
-    out.checks.push({ id: "zof", name: ZOF_CHECK, required: true, state: "not_run", reason: "no_verification_result", detail: "The check is still running." });
+    out.checks.push({ id: "checker", name: CHECK_RUN, required: true, state: "not_run", reason: "no_verification_result", detail: "The check is still running." });
     return out;
   }
   if (/not enforced/i.test(text)) out.enforcementOn = false;
@@ -117,8 +117,8 @@ export function parseZofCheck(run: CheckRun | undefined): ParsedZof {
   }
 
   if (out.checks.length === 0) {
-    if (run.conclusion === "success" || /authorized/i.test(title)) out.checks.push({ id: "zof", name: ZOF_CHECK, required: true, state: "passed" });
-    else out.checks.push({ id: "zof", name: ZOF_CHECK, required: true, state: "could_not_run", reason: "unrecorded" });
+    if (run.conclusion === "success" || /authorized/i.test(title)) out.checks.push({ id: "checker", name: CHECK_RUN, required: true, state: "passed" });
+    else out.checks.push({ id: "checker", name: CHECK_RUN, required: true, state: "could_not_run", reason: "unrecorded" });
   }
   return out;
 }
@@ -129,7 +129,7 @@ export const newCtx = (): FetchCtx => ({ enforcement: new Map() });
 export async function fetchSnapshot(repo: string, pr: number, token?: string, fallback?: { tier: number | null; enforcementOn: boolean }, ctx: FetchCtx = newCtx()): Promise<Snapshot> {
   const p = await gh<{ title: string; head: { sha: string }; base: { ref: string } }>(`/repos/${repo}/pulls/${pr}`, token);
   const runs = await gh<{ check_runs: CheckRun[] }>(`/repos/${repo}/commits/${p.head.sha}/check-runs?per_page=100`, token);
-  const parsed = parseZofCheck(runs.check_runs.find((r) => r.name === ZOF_CHECK));
+  const parsed = parseCheck(runs.check_runs.find((r) => r.name === CHECK_RUN));
 
   // Enforcement: the check text says so when not enforced; otherwise ask the rules API (once per branch), then fall back to the setting.
   let enforcementOn = parsed.enforcementOn ?? fallback?.enforcementOn ?? false;
@@ -137,7 +137,7 @@ export async function fetchSnapshot(repo: string, pr: number, token?: string, fa
     if (!ctx.enforcement.has(p.base.ref)) {
       try {
         const rules = await gh<{ type: string; parameters?: { required_status_checks?: { context: string }[] } }[]>(`/repos/${repo}/rules/branches/${p.base.ref}`, token);
-        ctx.enforcement.set(p.base.ref, rules.some((r) => r.type === "required_status_checks" && r.parameters?.required_status_checks?.some((c) => c.context === ZOF_CHECK)));
+        ctx.enforcement.set(p.base.ref, rules.some((r) => r.type === "required_status_checks" && r.parameters?.required_status_checks?.some((c) => c.context === CHECK_RUN)));
       } catch { ctx.enforcement.set(p.base.ref, null); }
     }
     const v = ctx.enforcement.get(p.base.ref);

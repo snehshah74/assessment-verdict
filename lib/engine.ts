@@ -153,8 +153,8 @@ export function retryDelayMs(attempt: number, p: RetryPolicy = DEFAULT_RETRY): n
 export type RetryState = { status: "none" } | { status: "retrying"; attempt: number; nextAt: number } | { status: "gave_up"; attempts: number };
 
 export function nextRetry(decision: Decision, attemptsSoFar: number, now: number, p: RetryPolicy = DEFAULT_RETRY): RetryState {
-  const zofSide = decision.verdict === "cannot_assess" && decision.reasons.some((r) => r.kind === "not_assessed" && r.owner === "zof" && r.retry);
-  if (!zofSide) return { status: "none" };
+  const checkerSide = decision.verdict === "cannot_assess" && decision.reasons.some((r) => r.kind === "not_assessed" && r.owner === "checker" && r.retry);
+  if (!checkerSide) return { status: "none" };
   if (attemptsSoFar >= p.maxAttempts) return { status: "gave_up", attempts: attemptsSoFar };
   return { status: "retrying", attempt: attemptsSoFar + 1, nextAt: now + retryDelayMs(attemptsSoFar + 1, p) };
 }

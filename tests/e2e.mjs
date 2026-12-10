@@ -1,4 +1,4 @@
-// End-to-end: the real app (next start) against a fake GitHub that serves a real Zof check fixture.
+// End-to-end: the real app (next start) against a fake GitHub that serves a real release-check fixture.
 // Run: npm run build && node tests/e2e.mjs
 import http from "node:http";
 import crypto from "node:crypto";
@@ -6,7 +6,7 @@ import fs from "node:fs";
 import { spawn } from "node:child_process";
 import assert from "node:assert/strict";
 
-const fixture = JSON.parse(fs.readFileSync(new URL("./fixtures/zof-pr8.json", import.meta.url), "utf8"));
+const fixture = JSON.parse(fs.readFileSync(new URL("./fixtures/check-pr8.json", import.meta.url), "utf8"));
 const { publicKey, privateKey } = crypto.generateKeyPairSync("rsa", { modulusLength: 2048 });
 const pem = privateKey.export({ type: "pkcs8", format: "pem" });
 const APP_ID = "4242", WH = "app-webhook-secret";
@@ -125,7 +125,7 @@ try {
     assert.match(decodeURIComponent(r.headers.get("location")), /could not find|private/i);
     assert.equal((await req(bob, "/pr/8?repo=acme%2Fshop")).status, 404);
   });
-  await t("bob's own repo (no Zof check) is stored as not assessed, separately", async () => {
+  await t("bob's own repo (no release check) is stored as not assessed, separately", async () => {
     await req(bob, "/api/sync", { method: "POST", body: new URLSearchParams({ repo: "" }), headers: { "content-type": "application/x-www-form-urlencoded" } });
     const pr = await (await req(bob, "/pr/8?repo=bobco%2Fapi")).text(); assert.match(pr, /missing_blocking_evidence|Required checks|Zof \/ Control/);
   });

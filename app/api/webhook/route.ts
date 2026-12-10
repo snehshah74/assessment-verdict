@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { fetchSnapshot, pullsForSha, ZOF_CHECK } from "@/lib/github.ts";
+import { fetchSnapshot, pullsForSha, CHECK_RUN } from "@/lib/github.ts";
 import { ingest } from "@/lib/pipeline.ts";
 import { store, storeFor, purge } from "@/lib/store.ts";
 import { okRepo } from "@/lib/env.ts";
@@ -45,7 +45,7 @@ async function handle(req: Request) {
   if (!okRepo(repo)) return await done({ ignored: event });
   let prs: number[] = [];
   if (event === "pull_request" && ["opened", "synchronize", "reopened", "ready_for_review"].includes(p.action)) prs = [p.pull_request?.number];
-  if (event === "check_run" && p.check_run?.name === ZOF_CHECK && p.action === "completed") {
+  if (event === "check_run" && p.check_run?.name === CHECK_RUN && p.action === "completed") {
     prs = (p.check_run?.pull_requests ?? []).map((x: { number: number }) => x.number);
     if (prs.length === 0 && p.check_run?.head_sha) prs = await pullsForSha(repo, p.check_run.head_sha, await tokenFor(ns)).catch(() => []); // forks
   }
