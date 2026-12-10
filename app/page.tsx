@@ -6,6 +6,7 @@ import { PLACEHOLDER_REPO } from "@/lib/repo.ts";
 import { getViewer } from "@/lib/viewer.ts";
 import { refreshIfStale } from "@/lib/sync.ts";
 import { tokenFor } from "@/lib/ghapp.ts";
+import DeviceSignIn from "./DeviceSignIn.tsx";
 import PrTable from "./PrTable.tsx";
 import RepoSwitch from "./RepoSwitch.tsx";
 export const dynamic = "force-dynamic";
@@ -44,7 +45,7 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
             <li>Your pull requests appear here by themselves, each with a verdict and the next step.</li>
           </ol>
           <p className="mute" style={{ fontSize: 13 }}>Assessment Verdict is an independent tool. It is not made by GitHub or by any release-check vendor. The app only gets read access to pull requests and checks.</p>
-          <div className="row"><a className="btn" href="/api/auth/login">Sign in with GitHub</a>
+          <div className="row"><DeviceSignIn />
             <form method="post" action="/api/replay" style={{ display: "inline" }}><button className="alt">Look at sample data</button></form></div>
         </div>
       </>

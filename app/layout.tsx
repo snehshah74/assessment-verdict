@@ -27,7 +27,7 @@ export default async function Root({ children }: { children: ReactNode }) {
                   {v.installs.length > 1 && <div className="insts">{v.installs.map((i) => <a key={i.id} href={`/api/inst?id=${i.id}`} className={i.id === v.inst?.id ? "on" : ""}>{i.login}</a>)}</div>}
                   <form method="post" action="/api/auth/logout"><button className="alt">Sign out</button></form>
                 </>
-              ) : <a className="btn" href="/api/auth/login">Sign in with GitHub</a>}
+              ) : <a className="btn" href="/">Sign in</a>}
             </div>
           )}
         </aside>

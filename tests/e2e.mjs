@@ -13,6 +13,7 @@ const APP_ID = "4242", WH = "app-webhook-secret";
 const users = { "ut-alice": { id: 1, login: "alice", installs: [1] }, "ut-bob": { id: 2, login: "bob", installs: [2] }, "ut-carol": { id: 3, login: "carol", installs: [3] } };
 const repoOwner = { "acme/shop": 1, "bobco/api": 2, "carol/lib": 3 }; // installation that may read each repo
 const log = [];
+let nextWho = "alice"; const polls = {}; // which person the next device sign-in is for; polls seen per device code
 
 const fake = http.createServer((req, res) => {
   const u = new URL(req.url, "http://x");
@@ -22,7 +23,14 @@ const fake = http.createServer((req, res) => {
   req.on("data", (c) => (body += c));
   req.on("end", () => {
     log.push(`${req.method} ${u.pathname}`);
-    if (u.pathname === "/login/oauth/access_token") { const code = JSON.parse(body).code; return json(200, { access_token: code.replace("code-", "ut-") }); }
+    if (u.pathname.startsWith("/__next/")) { nextWho = u.pathname.slice(8); return json(200, {}); }
+    if (u.pathname === "/login/device/code") return json(200, { device_code: `dc-${nextWho}`, user_code: "ABCD-1234", verification_uri: "http://127.0.0.1:4010/login/device", expires_in: 900, interval: 5 });
+    if (u.pathname === "/login/oauth/access_token") {
+      const b = JSON.parse(body);
+      if (!b.device_code) return json(200, { error: "unsupported_grant_type" });
+      polls[b.device_code] = (polls[b.device_code] ?? 0) + 1;
+      return json(200, polls[b.device_code] < 2 ? { error: "authorization_pending" } : { access_token: b.device_code.replace("dc-", "ut-") });
+    }
     if (u.pathname === "/user") return users[auth] ? json(200, users[auth]) : json(401, {});
     if (u.pathname === "/user/installations") return users[auth] ? json(200, { installations: users[auth].installs.map((id) => ({ id, app_id: Number(APP_ID), account: { login: ({ 1: "acme", 2: "bobco", 3: "carol" })[id] } })) }) : json(401, {});
     const m = u.pathname.match(/^\/app\/installations\/(\d+)\/access_tokens$/);
@@ -67,12 +75,15 @@ async function req(jar, path, init = {}) {
   return res;
 }
 async function signIn(jar, who) {
-  const login = await req(jar, "/api/auth/login");
-  assert.equal(login.status, 303);
-  const loc = new URL(login.headers.get("location"));
-  assert.equal(loc.origin, "http://127.0.0.1:4010"); assert.equal(loc.searchParams.get("client_id"), "cid");
-  const cb = await req(jar, `/api/auth/callback?code=code-${who}&state=${loc.searchParams.get("state")}`);
-  assert.equal(cb.status, 303); assert.ok(jar.c.av_session, "session cookie set");
+  await fetch("http://127.0.0.1:4010/__next/" + who);
+  const start = await req(jar, "/api/auth/device/start", { method: "POST" });
+  assert.equal(start.status, 200);
+  const info = await start.json();
+  assert.equal(info.userCode, "ABCD-1234"); assert.ok(!JSON.stringify(info).includes("dc-"), "the device code never reaches the page");
+  const pending = await (await req(jar, "/api/auth/device/poll", { method: "POST" })).json();
+  assert.equal(pending.status, "pending"); assert.ok(!jar.c.av_session, "not signed in until GitHub approves");
+  const done = await (await req(jar, "/api/auth/device/poll", { method: "POST" })).json();
+  assert.equal(done.status, "ok"); assert.ok(jar.c.av_session, "session cookie set");
   assert.ok(!jar.header.includes("ut-"), "the GitHub token is not readable in the cookie");
 }
 let failed = 0;
@@ -84,9 +95,17 @@ try {
     const html = await (await req(guest, "/")).text();
     assert.match(html, /Sign in with GitHub/); assert.doesNotMatch(html, /acme\/shop/);
   });
-  await t("a forged state is refused", async () => {
-    const r = await req(new Jar(), "/api/auth/callback?code=code-alice&state=nope");
-    assert.match(decodeURIComponent(r.headers.get("location")), /expired|not started/);
+  await t("polling without starting a sign-in is refused", async () => {
+    const r = await (await req(new Jar(), "/api/auth/device/poll", { method: "POST" })).json();
+    assert.equal(r.status, "failed");
+  });
+  await t("the sign-in page links nowhere that carries GitHub's login address, and the old callback exchanges nothing", async () => {
+    const html = await (await req(new Jar(), "/")).text();
+    assert.doesNotMatch(html, /login\/oauth|\/api\/auth\/login/);
+    const before = log.filter((l) => l.includes("access_token")).length;
+    const r = await req(new Jar(), "/api/auth/callback?code=stolen&iss=https%3A%2F%2Fgithub.com%2Flogin%2Foauth&state=x");
+    assert.equal(r.status, 303); assert.equal(new URL(r.headers.get("location")).pathname, "/");
+    assert.equal(log.filter((l) => l.includes("access_token")).length, before);
   });
   await t("alice signs in and sees her installation", async () => { await signIn(alice, "alice"); const html = await (await req(alice, "/")).text(); assert.match(html, /Signed in as/); assert.match(html, /acme/); });
   await t("sync pulls her repo with an installation token minted from a signed app JWT", async () => {
@@ -108,11 +127,11 @@ try {
     const pr = await (await req(alice, "/pr/8?repo=acme%2Fshop")).text();
     assert.match(pr, /capability_unavailable/); assert.match(pr, /Open the pull request/); assert.match(pr, /Check again now/);
   });
-  await t("GitHub's install-finished redirect (code, no state) does not look like a forged sign-in", async () => {
-    const signedIn = await req(alice, "/api/auth/callback?code=code-alice&installation_id=1&setup_action=install");
-    const loc = decodeURIComponent(signedIn.headers.get("location")); assert.match(loc, /App installed/); assert.doesNotMatch(loc, /expired/);
-    const signedOut = await req(new Jar(), "/api/auth/callback?code=code-alice&installation_id=1&setup_action=install");
-    assert.match(signedOut.headers.get("location"), /\/api\/auth\/login$/);
+  await t("GitHub's install-finished redirect refreshes the list for a signed-in person", async () => {
+    const signedIn = await req(alice, "/api/auth/installed?installation_id=1&setup_action=install");
+    const loc = decodeURIComponent(signedIn.headers.get("location")); assert.match(loc, /App installed/);
+    const signedOut = await req(new Jar(), "/api/auth/installed?installation_id=1&setup_action=install");
+    assert.equal(new URL(signedOut.headers.get("location")).pathname, "/");
   });
   await t("bob signs in and cannot see alice's data, even by asking for her repo", async () => {
     await signIn(bob, "bob");

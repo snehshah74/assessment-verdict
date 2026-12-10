@@ -144,3 +144,5 @@ tr.detail td{background:var(--panel2);border-radius:0}
 @media (max-width:860px){.hero3{grid-template-columns:1fr;padding:24px}.fixfirst{grid-template-columns:1fr}}
 .facts b,.step:before{text-transform:none;letter-spacing:0}.hero .t{font-weight:500;letter-spacing:0}.state{font-weight:500}.hero{box-shadow:none}
 @media (prefers-color-scheme:dark){button,.btn{color:#101012}button.alt{color:var(--ink)}.logo i{background:#101012}}
+
+.device{display:inline-block}.devcode{font:500 22px/1 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.14em;padding:10px 14px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
