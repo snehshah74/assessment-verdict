@@ -8,7 +8,24 @@ export const appConfigured = () =>
   !!(process.env.GH_APP_ID && process.env.GH_APP_PRIVATE_KEY && process.env.GH_APP_CLIENT_ID && process.env.GH_APP_CLIENT_SECRET && process.env.GH_APP_WEBHOOK_SECRET && process.env.SESSION_SECRET);
 
 const b64u = (x: Buffer | string) => Buffer.from(x).toString("base64url");
-const privateKey = () => (process.env.GH_APP_PRIVATE_KEY ?? "").replace(/\\n/g, "\n");
+// Accepts the key however it was pasted: real newlines, spaces instead of newlines, literal "\n", with or without
+// the BEGIN/END lines, PKCS#1 ("RSA PRIVATE KEY") or PKCS#8 ("PRIVATE KEY"). Hosts often flatten multi-line values.
+export function normalizeKey(raw: string): crypto.KeyObject {
+  const body = raw.replace(/-----(BEGIN|END)[A-Z ]*-----/g, "").replace(/\\n/g, "").replace(/[^A-Za-z0-9+/=]/g, "");
+  if (body.length < 200) throw new Error("GH_APP_PRIVATE_KEY is empty or too short. Paste the whole .pem file.");
+  const lines = body.match(/.{1,64}/g)!.join("\n");
+  for (const label of ["RSA PRIVATE KEY", "PRIVATE KEY"]) {
+    try { return crypto.createPrivateKey(`-----BEGIN ${label}-----\n${lines}\n-----END ${label}-----\n`); } catch { /* try the next format */ }
+  }
+  throw new Error("GH_APP_PRIVATE_KEY on the server is not a readable private key. Delete it on Render and paste the full contents of a freshly downloaded .pem file.");
+}
+const keyCache = new Map<string, crypto.KeyObject>();
+const privateKey = () => {
+  const raw = process.env.GH_APP_PRIVATE_KEY ?? "";
+  let k = keyCache.get(raw);
+  if (!k) { k = normalizeKey(raw); keyCache.set(raw, k); }
+  return k;
+};
 
 export function appJwt(nowMs = Date.now()): string {
   const iat = Math.floor(nowMs / 1000) - 60; // clock drift allowance
