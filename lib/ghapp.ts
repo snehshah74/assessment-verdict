@@ -50,6 +50,8 @@ export async function userInstallations(userToken: string): Promise<Install[] | 
   if (!res.ok) throw new Error(`GitHub returned ${res.status} for the installation list.`);
   const j = (await res.json()) as { installations: { id: number; account: { login: string }; app_id?: number }[] };
   const list = j.installations.filter((i) => !i.app_id || String(i.app_id) === process.env.GH_APP_ID).map((i) => ({ id: i.id, login: i.account.login }));
-  instCache.set(userToken, { at: Date.now(), list });
+  if (list.length) instCache.set(userToken, { at: Date.now(), list }); // never cache "none": the person may be installing right now
   return list;
 }
+
+export const forgetInstallations = (userToken: string) => { instCache.delete(userToken); };

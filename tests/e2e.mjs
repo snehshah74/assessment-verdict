@@ -99,6 +99,12 @@ try {
     const pr = await (await req(alice, "/pr/8?repo=acme%2Fshop")).text();
     assert.match(pr, /capability_unavailable/); assert.match(pr, /Open the pull request/); assert.match(pr, /Check again now/);
   });
+  await t("GitHub's install-finished redirect (code, no state) does not look like a forged sign-in", async () => {
+    const signedIn = await req(alice, "/api/auth/callback?code=code-alice&installation_id=1&setup_action=install");
+    const loc = decodeURIComponent(signedIn.headers.get("location")); assert.match(loc, /App installed/); assert.doesNotMatch(loc, /expired/);
+    const signedOut = await req(new Jar(), "/api/auth/callback?code=code-alice&installation_id=1&setup_action=install");
+    assert.match(signedOut.headers.get("location"), /\/api\/auth\/login$/);
+  });
   await t("bob signs in and cannot see alice's data, even by asking for her repo", async () => {
     await signIn(bob, "bob");
     const home = await (await req(bob, "/")).text(); assert.doesNotMatch(home, /acme\/shop/);
