@@ -1,4 +1,3 @@
-import { NextResponse } from "next/server";
 import { appConfigured, forgetInstallations, userInstallations, webBase } from "@/lib/ghapp.ts";
 import { COOKIE, cookieOpts, seal, unseal, type Session } from "@/lib/session.ts";
 import { go, publicOrigin } from "@/lib/http.ts";

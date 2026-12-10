@@ -6,6 +6,7 @@ import { PLACEHOLDER_REPO } from "@/lib/repo.ts";
 import { getViewer } from "@/lib/viewer.ts";
 import { refreshIfStale } from "@/lib/sync.ts";
 import { tokenFor } from "@/lib/ghapp.ts";
+import PrTable from "./PrTable.tsx";
 export const dynamic = "force-dynamic";
 
 export default async function Home({ searchParams }: { searchParams: Promise<{ repo?: string; error?: string; msg?: string; sample?: string }> }) {
@@ -14,16 +15,16 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
   const v = await getViewer({ sample });
   if (v.canSync && !sample) refreshIfStale(v.ns, () => tokenFor(v.ns));
   const store = storeFor(v.ns);
-  const repos = store.repos();
+  const repos = await store.repos();
   const repo = sp.repo || (v.mode === "single" ? DEFAULT_REPO : repos[0] || "");
-  const items = repo ? store.list(repo) : [];
+  const items = repo ? await store.list(repo) : [];
   const total = items.length;
   const count = (x: string) => items.filter((i) => i.decision.verdict === x).length;
   const na = count("cannot_assess");
   const blocks = items.filter((i) => i.decision.mergeEffect === "blocks").length;
   const gaps = new Map<string, { code: string; owner: string; fix: string; plain: string; n: number }>();
   for (const i of items) for (const r of i.decision.reasons) if (r.kind === "not_assessed") { const g = gaps.get(r.code) ?? { ...r, n: 0 }; g.n++; gaps.set(r.code, g); }
-  const cfg = store.getConfig(repo || PLACEHOLDER_REPO);
+  const cfg = await store.getConfig(repo || PLACEHOLDER_REPO);
   const status = await getStatus();
   const sq = sample ? "&sample=1" : "";
   const slug = process.env.GH_APP_SLUG;
@@ -142,19 +143,12 @@ export default async function Home({ searchParams }: { searchParams: Promise<{ r
 
           <div className="panel">
             <h2>Pull requests</h2>
-            <table>
-              <thead><tr><th>#</th><th>Title</th><th>Verdict</th><th>Risk</th><th>Merge</th><th>Next step</th></tr></thead>
-              <tbody>{items.map((i) => (
-                <tr key={i.snapshot.pr}>
-                  <td className="n"><a href={`/pr/${i.snapshot.pr}?repo=${encodeURIComponent(repo)}${sq}`}>#{i.snapshot.pr}</a></td>
-                  <td><a href={`/pr/${i.snapshot.pr}?repo=${encodeURIComponent(repo)}${sq}`} style={{ color: "var(--ink)" }}>{i.snapshot.title}</a></td>
-                  <td><span className={`chip v-${i.decision.verdict}`}>{LABEL[i.decision.verdict]}</span></td>
-                  <td>{i.decision.risk}</td>
-                  <td className="mute">{MERGE(i.decision.mergeEffect)}</td>
-                  <td className="mute">{i.retry.status === "retrying" ? `rechecking (attempt ${i.retry.attempt})` : i.retry.status === "gave_up" ? `Gave up after ${i.retry.attempts} tries. Needs a person.` : (() => { const r = i.decision.reasons[0]; return r ? `${WHO[r.owner]}: ${r.fix.split(". ")[0]}` : "Nothing"; })()}</td>
-                </tr>
-              ))}</tbody>
-            </table>
+            <PrTable colors={COLOR} labels={LABEL} rows={items.map((i) => ({
+              pr: i.snapshot.pr, title: i.snapshot.title, verdict: i.decision.verdict, verdictLabel: LABEL[i.decision.verdict], risk: String(i.decision.risk), merge: MERGE(i.decision.mergeEffect),
+              href: `/pr/${i.snapshot.pr}?repo=${encodeURIComponent(repo)}${sq}`,
+              next: i.retry.status === "retrying" ? `rechecking (attempt ${i.retry.attempt})` : i.retry.status === "gave_up" ? `Gave up after ${i.retry.attempts} tries. Needs a person.` : (() => { const r = i.decision.reasons[0]; return r ? `${WHO[r.owner]}: ${r.fix.split(". ")[0]}` : "Nothing"; })(),
+              reasons: i.decision.reasons.map((r) => ({ code: r.code, owner: r.owner, ownerLabel: WHO[r.owner], plain: r.plain, fix: r.fix })),
+            }))} />
           </div>
         </>
       )}

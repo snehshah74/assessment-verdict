@@ -19,6 +19,7 @@ export async function gh<T>(path: string, token?: string): Promise<T> {
   if (res.ok) return res.json() as Promise<T>;
   const left = res.headers.get("x-ratelimit-remaining");
   if (res.status === 401) throw new GhError(401, token ? "GitHub rejected the token. Check GITHUB_TOKEN on Render." : "GitHub refused the request (401). Set GITHUB_TOKEN on Render and try again.");
+  if (res.status === 429 || (res.status === 403 && res.headers.get("retry-after"))) throw new GhError(429, "GitHub asked us to slow down. Wait a minute and press Sync again.");
   if (res.status === 403 && left === "0") throw new GhError(403, `GitHub rate limit reached${token ? "" : " (no token set: only 60 requests an hour)"}. Set GITHUB_TOKEN and try again later.`);
   if (res.status === 403) throw new GhError(403, "GitHub refused access. The token may lack read access to Pull requests and Checks for this repo.");
   if (res.status === 404) throw new GhError(404, "GitHub could not find that repo, or it is private and the token cannot see it.");
