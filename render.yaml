@@ -17,8 +17,6 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      - key: DATABASE_URL # paste a Neon/Supabase connection string in the Render dashboard
-        sync: false
       # - key: DATA_DIR
       #   value: /data
       - key: REPO
