@@ -1,7 +1,11 @@
 import "./globals.css";
 import type { ReactNode } from "react";
 import { getViewer } from "@/lib/viewer.ts";
-export const metadata = { title: "Assessment verdict", description: "Release verdicts that can say: could not assess" };
+export const metadata = {
+  title: "Assessment verdict",
+  description: "Release verdicts that can say: could not assess",
+  verification: { google: "aaxR9oqUD7XuXs8XM_QNKf2esKvr-7Q7pSxwIj1B8DE" }, // Search Console ownership tag (public)
+};
 export const dynamic = "force-dynamic";
 export default async function Root({ children }: { children: ReactNode }) {
   const v = await getViewer();
